@@ -1,0 +1,109 @@
+<UserControl x:Class="MeetYourPassword.Desktop.Views.EntryDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:MeetYourPassword.Desktop.Controls">
+    <UserControl.Resources>
+        <Style x:Key="WhenLocked" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRevealed}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="Editar"
+                        AutomationProperties.Name="Editar" Command="{Binding EditCommand}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Excluir"
+                        AutomationProperties.Name="Excluir" Command="{Binding AskDeleteCommand}" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Title}" Text="{Binding Entry.Description}" />
+                <TextBlock Style="{StaticResource Text}" Margin="0,4,0,0" Text="{Binding UpdatedText}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Background="{DynamicResource DangerWash}" CornerRadius="10" Padding="18,16" Margin="0,20,0,0"
+                Visibility="{Binding IsConfirmingDelete, Converter={StaticResource VisibleWhenTrue}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text}" Foreground="{DynamicResource Ink}"
+                           Text="Excluir esta senha para sempre? Não dá para desfazer." />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Style="{StaticResource DangerButton}" Content="Excluir para sempre" Command="{Binding DeleteCommand}" />
+                    <Button Style="{StaticResource QuietButton}" Margin="10,0,0,0" Content="Manter senha" Command="{Binding KeepEntryCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The name badge: it introduces the password once the key opens it. -->
+        <Border CornerRadius="16" Margin="0,24,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource Badge}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRevealed}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Cobalt}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <TextBlock FontFamily="{StaticResource Signage}" FontSize="19" Foreground="{DynamicResource OnColor}" Margin="22,14,22,12"
+                           AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Olá, estou trancada" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRevealed}" Value="True">
+                                    <Setter Property="Text" Value="Olá, sua senha é" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Border Background="{DynamicResource Paper}" MinHeight="112" Padding="20,18" Margin="2,0">
+                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Center">
+                        <c:DecodingText AutomationProperties.AutomationId="Badge" CipherText="{Binding Entry.CipherTextPreview}"
+                                        PlainText="{Binding RevealedPassword}" FontFamily="{StaticResource Fixed}" TextWrapping="Wrap">
+                            <c:DecodingText.Style>
+                                <Style TargetType="c:DecodingText">
+                                    <Setter Property="FontSize" Value="16" />
+                                    <Setter Property="Foreground" Value="{DynamicResource FieldBorder}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRevealed}" Value="True">
+                                            <Setter Property="FontSize" Value="24" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </c:DecodingText.Style>
+                        </c:DecodingText>
+                    </ScrollViewer>
+                </Border>
+                <Border Height="18" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Style="{StaticResource WhenLocked}" Margin="0,24,0,0">
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Chave desta senha" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="42" Margin="10,0,0,0"
+                        Content="Ver senha" IsDefault="True" Command="{Binding RevealCommand}" />
+                <c:SecretField FieldName="Chave desta senha" Value="{Binding Key}" c:FocusOnLoad.Enabled="True" />
+            </DockPanel>
+        </StackPanel>
+
+        <DockPanel Margin="0,24,0,0" LastChildFill="False"
+                   Visibility="{Binding IsRevealed, Converter={StaticResource VisibleWhenTrue}}">
+            <Button Style="{StaticResource PrimaryButton}" Content="Copiar senha" Command="{Binding CopyCommand}" />
+            <Button Style="{StaticResource QuietButton}" Margin="10,0,0,0" Content="Esconder" IsCancel="True" Command="{Binding HideCommand}" />
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text}" VerticalAlignment="Center"
+                       Text="{Binding SecondsLeft, StringFormat='Some da tela em {0} s'}" />
+        </DockPanel>
+
+        <TextBlock Style="{StaticResource Message}" Margin="0,16,0,0" Text="{Binding Notice, TargetNullValue=''}" />
+        <TextBlock Style="{StaticResource ErrorMessage}" Margin="0,16,0,0" Text="{Binding ErrorMessage, TargetNullValue=''}" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,32 @@
+<UserControl x:Class="MeetYourPassword.Desktop.Views.CreateEntryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:MeetYourPassword.Desktop.Controls">
+    <StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="Guardar nova senha" />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,24,0,6" Text="Descrição" />
+        <Border Style="{StaticResource FieldFrame}" c:FocusOnLoad.Enabled="True">
+            <TextBox Style="{StaticResource BareTextBox}" AutomationProperties.Name="Descrição"
+                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+        </Border>
+        <TextBlock Style="{StaticResource FieldHint}" Text="Por exemplo, Gmail pessoal. Fica visível na lista, então não escreva a senha aqui." />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Senha" />
+        <c:SecretField FieldName="Senha" Value="{Binding Password}" />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Chave desta senha" />
+        <c:SecretField FieldName="Chave desta senha" Value="{Binding Key}" />
+        <TextBlock Style="{StaticResource FieldHint}" Text="Pelo menos 8 caracteres. A chave não é guardada em lugar nenhum: se você esquecer, não há como recuperar esta senha." />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Repita a chave" />
+        <c:SecretField FieldName="Repita a chave" Value="{Binding KeyConfirmation}" />
+
+        <TextBlock Style="{StaticResource ErrorMessage}" Margin="0,16,0,0" Text="{Binding ErrorMessage, TargetNullValue=''}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+            <Button Style="{StaticResource PrimaryButton}" Content="Guardar senha" IsDefault="True" Command="{Binding SaveCommand}" />
+            <Button Style="{StaticResource QuietButton}" Margin="10,0,0,0" Content="Cancelar" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

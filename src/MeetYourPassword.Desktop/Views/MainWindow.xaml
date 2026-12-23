@@ -1,0 +1,89 @@
+<Window x:Class="MeetYourPassword.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MeetYourPassword.Desktop.ViewModels"
+        xmlns:views="clr-namespace:MeetYourPassword.Desktop.Views"
+        Title="Meet Your Password" Icon="/Assets/app.ico"
+        Width="1000" Height="700" MinWidth="780" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Mist}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource Body}" Language="pt-BR"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:WelcomeViewModel}"><views:WelcomeView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CreateEntryViewModel}"><views:CreateEntryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EditEntryViewModel}"><views:EditEntryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EntryDetailViewModel}"><views:EntryDetailView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TipFormViewModel}"><views:TipFormView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TipDetailViewModel}"><views:TipDetailView /></DataTemplate>
+    </Window.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewItemCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="288" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="16,8,16,16">
+            <Button DockPanel.Dock="Bottom" Style="{StaticResource PrimaryButton}" Margin="0,12,0,0"
+                    Content="{Binding NewItemText}" ToolTip="Ctrl+N" Command="{Binding NewItemCommand}" />
+
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0" Command="{Binding ToggleThemeCommand}"
+                        Content="{Binding ThemeIcon}" ToolTip="{Binding ThemeActionText}"
+                        AutomationProperties.Name="{Binding ThemeActionText}" />
+                <Border Background="{DynamicResource MistDeep}" CornerRadius="10" Padding="4">
+                    <UniformGrid Rows="1">
+                        <RadioButton Style="{StaticResource SectionButton}" GroupName="Section" Content="Senhas"
+                                     IsChecked="{Binding IsShowingPasswords}" />
+                        <RadioButton Style="{StaticResource SectionButton}" GroupName="Section" Content="Dicas"
+                                     IsChecked="{Binding IsShowingTips}" />
+                    </UniformGrid>
+                </Border>
+            </DockPanel>
+
+            <Border DockPanel.Dock="Top" Style="{StaticResource FieldFrame}" Margin="0,0,0,12">
+                <DockPanel>
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="15" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" />
+                    <Grid>
+                        <TextBlock x:Name="SearchPlaceholder" Text="Buscar" FontSize="15" Margin="12,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SearchText}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBox Style="{StaticResource BareTextBox}" AutomationProperties.Name="Buscar"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Message}" Margin="12,4" Text="{Binding ListMessage, TargetNullValue=''}" />
+
+            <Grid>
+                <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" AutomationProperties.Name="Senhas guardadas"
+                         Style="{StaticResource ItemList}"
+                         Visibility="{Binding IsShowingPasswords, Converter={StaticResource VisibleWhenTrue}}" />
+                <ListBox ItemsSource="{Binding Tips}" SelectedItem="{Binding SelectedTip}" AutomationProperties.Name="Dicas guardadas"
+                         Style="{StaticResource ItemList}"
+                         Visibility="{Binding IsShowingTips, Converter={StaticResource VisibleWhenTrue}}" />
+            </Grid>
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="{DynamicResource Paper}" CornerRadius="14,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ContentControl Content="{Binding CurrentPane}" Focusable="False" MaxWidth="600"
+                                HorizontalAlignment="Stretch" Margin="44,40" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>

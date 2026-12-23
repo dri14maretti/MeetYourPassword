@@ -1,0 +1,29 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+coverage/
+
+# Installer output
+artifacts/
+
+# A vault must never be committed, even encrypted
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local settings and credentials
+theme.txt
+.env*
+*.pfx
+*.snk
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

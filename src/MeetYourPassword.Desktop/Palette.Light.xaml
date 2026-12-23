@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light mode. Both palettes define the same keys. Use them with DynamicResource, so the mode can change while running. -->
+    <SolidColorBrush x:Key="Mist" Color="#E7EBF1" />
+    <SolidColorBrush x:Key="MistDeep" Color="#D9DFE8" />
+    <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Ink" Color="#1B2340" />
+    <SolidColorBrush x:Key="InkSoft" Color="#535D78" />
+    <SolidColorBrush x:Key="FieldBorder" Color="#868FA5" />
+    <SolidColorBrush x:Key="Cobalt" Color="#2B4ACB" />
+    <SolidColorBrush x:Key="CobaltDeep" Color="#2039A3" />
+    <SolidColorBrush x:Key="Danger" Color="#A92338" />
+    <SolidColorBrush x:Key="DangerDeep" Color="#861A2B" />
+    <SolidColorBrush x:Key="DangerText" Color="#A92338" />
+    <SolidColorBrush x:Key="DangerWash" Color="#FBECEE" />
+    <SolidColorBrush x:Key="Badge" Color="#1B2340" />
+    <SolidColorBrush x:Key="Selection" Color="#1B2340" />
+    <SolidColorBrush x:Key="OnColor" Color="#FFFFFF" />
+</ResourceDictionary>

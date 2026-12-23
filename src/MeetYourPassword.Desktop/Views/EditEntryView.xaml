@@ -1,0 +1,38 @@
+<UserControl x:Class="MeetYourPassword.Desktop.Views.EditEntryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:MeetYourPassword.Desktop.Controls">
+    <StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="Editar senha" />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,24,0,6" Text="Descrição" />
+        <Border Style="{StaticResource FieldFrame}" c:FocusOnLoad.Enabled="True">
+            <TextBox Style="{StaticResource BareTextBox}" AutomationProperties.Name="Descrição"
+                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+        </Border>
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Nova senha" />
+        <c:SecretField FieldName="Nova senha" Value="{Binding NewPassword}" />
+        <TextBlock Style="{StaticResource FieldHint}" Text="Deixe em branco para manter a senha atual." />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Nova chave" />
+        <c:SecretField FieldName="Nova chave" Value="{Binding NewKey}" />
+        <TextBlock Style="{StaticResource FieldHint}" Text="Deixe em branco para manter a chave atual." />
+
+        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Repita a nova chave" />
+        <c:SecretField FieldName="Repita a nova chave" Value="{Binding NewKeyConfirmation}" />
+
+        <StackPanel Visibility="{Binding NeedsCurrentKey, Converter={StaticResource VisibleWhenTrue}}">
+            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Chave atual" />
+            <c:SecretField FieldName="Chave atual" Value="{Binding CurrentKey}" />
+            <TextBlock Style="{StaticResource FieldHint}" Text="Necessária para trocar a senha ou a chave." />
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource ErrorMessage}" Margin="0,16,0,0" Text="{Binding ErrorMessage, TargetNullValue=''}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+            <Button Style="{StaticResource PrimaryButton}" Content="Salvar alterações" IsDefault="True" Command="{Binding SaveCommand}" />
+            <Button Style="{StaticResource QuietButton}" Margin="10,0,0,0" Content="Cancelar" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

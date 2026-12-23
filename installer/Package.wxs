@@ -1,0 +1,32 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Never change UpgradeCode: it is how a new version finds and replaces the installed one. -->
+  <Package Name="Meet Your Password" Manufacturer="Meet Your Password" Version="$(ProductVersion)"
+           UpgradeCode="8d0f6b0e-7c55-4c0f-9a57-2b6f1f7c1e42" Scope="perUser" Compressed="yes" Language="1033">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Meet Your Password is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="..\src\MeetYourPassword.Desktop\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="MeetYourPassword" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <!-- Windows Search matches the shortcut name, so it carries both names the user may type. -->
+        <Shortcut Id="AppShortcut" Name="Meet Your Password - Password Manager" Icon="AppIcon"
+                  Description="Password manager. Gerenciador de senhas."
+                  Target="[INSTALLFOLDER]MeetYourPassword.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\MeetYourPassword" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(PublishDir)\**" />
+    </ComponentGroup>
+  </Package>
+</Wix>
