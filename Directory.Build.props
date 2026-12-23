@@ -6,5 +6,7 @@
     <Nullable>enable</Nullable>
     <AnalysisLevel>latest</AnalysisLevel>
     <Product>Meet Your Password</Product>
+    <!-- Keeps the folder of the computer that built it out of the published files. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>

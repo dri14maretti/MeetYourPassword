@@ -21,7 +21,7 @@ Answer these on every change:
 
 ## 3. Definition of Done
 
-Article VII. Open items go to [`follow-ups.md`](follow-ups.md).
+Article VII. Open items go to `local-notes/follow-ups.md`, which git ignores, so it exists only on the maintainer's computer.
 
 ## 4. Common commands
 

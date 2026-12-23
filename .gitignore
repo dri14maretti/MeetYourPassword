@@ -20,6 +20,9 @@ artifacts/
 # Test reports stay on this computer
 /testing-reports/
 
+# Open items and private notes
+/local-notes/
+
 # Local settings and credentials
 theme.txt
 .env*

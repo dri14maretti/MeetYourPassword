@@ -36,9 +36,10 @@ No account, no cloud, no telemetry: the application makes no network calls at al
 
 - **Descriptions and tips are stored readable.** Never write a password or a key in them.
 - Malware already running under your Windows account could read a password while it is open.
+- If Windows or the Task Manager kills the application within 30 seconds of a copy, the password stays on the clipboard.
 - There is no automatic backup. See [Your data](#your-data).
 
-The code has not had an independent security audit. Known limits are listed in [`ai/follow-ups.md`](ai/follow-ups.md).
+The code has not had an independent security audit.
 
 ## Install
 
