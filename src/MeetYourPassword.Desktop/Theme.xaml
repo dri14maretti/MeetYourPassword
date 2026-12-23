@@ -342,6 +342,8 @@
     <!-- Lists of passwords and tips -->
     <Style x:Key="EntryItem" TargetType="ListBoxItem">
         <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Margin" Value="0,0,0,2" />
@@ -350,8 +352,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
-                            CornerRadius="8" Padding="10,9">
+                    <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="2" CornerRadius="8" Padding="10,9">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>

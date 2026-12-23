@@ -370,6 +370,178 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task Drop_OnFoldersAndOutside_MovesThePassword()
+    {
+        var banks = await AddFolderAsync("Bancos", "Itaú");
+        var travel = await AddFolderAsync("Viagem", "Hotel");
+        _vault.Add("Academia", "1", Key);
+        await _main.LoadAsync();
+        Toggle(banks.Id);
+        Toggle(travel.Id);
+        AssertRows("Bancos", "Itaú", "Viagem", "Hotel", "Academia");
+
+        await DragAsync("Academia", "Bancos");
+        AssertRows("Bancos", "Academia", "Itaú", "Viagem", "Hotel");
+
+        // Dropping on a password means the folder it is in.
+        await DragAsync("Academia", "Hotel");
+        AssertRows("Bancos", "Itaú", "Viagem", "Academia", "Hotel");
+
+        await DragAsync("Academia", null);
+        AssertRows("Bancos", "Itaú", "Viagem", "Hotel", "Academia");
+
+        await DragAsync("Itaú", "Academia");
+        AssertRows("Bancos", "Viagem", "Hotel", "Academia", "Itaú");
+        Assert.Null((await _vault.ListAsync()).Single(entry => entry.Description == "Itaú").FolderId);
+    }
+
+    [Fact]
+    public async Task Drop_OnClosedFolder_LeavesItClosedAndCountsThePassword()
+    {
+        await AddFolderAsync("Bancos");
+        _vault.Add("Itaú", "1", Key);
+        await _main.LoadAsync();
+
+        await DragAsync("Itaú", "Bancos");
+
+        AssertRows("Bancos");
+        Assert.Equal("Pasta Bancos, 1 senha, fechada", _main.Rows[0].AccessibleName);
+    }
+
+    [Fact]
+    public async Task Drop_WhereItAlreadyIs_ChangesNothing()
+    {
+        var folder = await AddFolderAsync("Bancos", "Itaú", "Nubank");
+        _vault.Add("Academia", "1", Key);
+        await _main.LoadAsync();
+        Toggle(folder.Id);
+
+        await DragAsync("Itaú", "Bancos");
+        await DragAsync("Itaú", "Nubank");
+        await DragAsync("Academia", null);
+
+        Assert.Equal(0, _vault.UpdateCount);
+        AssertRows("Bancos", "Itaú", "Nubank", "Academia");
+    }
+
+    [Fact]
+    public async Task DragOver_MarksOnlyWhereThePasswordWouldGo()
+    {
+        var folder = await AddFolderAsync("Bancos", "Itaú");
+        await AddFolderAsync("Viagem");
+        await _main.LoadAsync();
+        Toggle(folder.Id);
+        var dragged = Assert.IsType<EntryRow>(Row("Itaú"));
+        Assert.False(_main.CanLeaveFolder);
+
+        _main.StartDrag(dragged);
+        Assert.True(dragged.IsDragged);
+        Assert.True(_main.CanLeaveFolder);
+        Assert.False(_main.DragOver(Row("Bancos")));
+        Assert.DoesNotContain(_main.Rows, row => row.IsDropTarget);
+
+        Assert.True(_main.DragOver(Row("Viagem")));
+        Assert.Equal("Viagem", Assert.Single(_main.Rows, row => row.IsDropTarget).Name);
+        Assert.False(_main.IsLeavingFolder);
+
+        Assert.True(_main.DragOver(null));
+        Assert.DoesNotContain(_main.Rows, row => row.IsDropTarget);
+        Assert.True(_main.IsLeavingFolder);
+
+        // Esc cancels.
+        _main.EndDrag();
+        Assert.False(dragged.IsDragged);
+        Assert.False(_main.CanLeaveFolder);
+        Assert.False(_main.IsLeavingFolder);
+        Assert.Equal(0, _vault.UpdateCount);
+    }
+
+    [Fact]
+    public async Task Drop_RevealedPassword_StaysOpenAndEditsInItsNewFolder()
+    {
+        var folder = await AddFolderAsync("Bancos");
+        var detail = await OpenDetailAsync();
+        await RevealAsync(detail);
+
+        await DragAsync("Gmail", "Bancos");
+
+        Assert.Same(detail, _main.CurrentPane);
+        Assert.True(detail.IsRevealed);
+        Toggle(folder.Id);
+        Assert.Equal("Gmail", _main.SelectedRow?.Name);
+        Assert.True(detail.IsRevealed);
+
+        detail.EditCommand.Execute(null);
+        Assert.False(detail.IsRevealed);
+        Assert.Equal("Bancos", Assert.IsType<EditEntryViewModel>(_main.CurrentPane).SelectedFolder.Name);
+    }
+
+    [Fact]
+    public async Task Drop_AnotherPassword_KeepsTheRevealedOneOpenAndSelected()
+    {
+        await AddFolderAsync("Bancos");
+        _vault.Add("Itaú", "1", Key);
+        var detail = await OpenDetailAsync();
+        await RevealAsync(detail);
+
+        await DragAsync("Itaú", "Bancos");
+
+        Assert.Same(detail, _main.CurrentPane);
+        Assert.True(detail.IsRevealed);
+        Assert.Equal("Gmail", _main.SelectedRow?.Name);
+    }
+
+    [Fact]
+    public async Task Drop_PasswordBeingEdited_IsNotUndoneByTheForm()
+    {
+        await AddFolderAsync("Bancos");
+        var detail = await OpenDetailAsync();
+        detail.EditCommand.Execute(null);
+        var form = Assert.IsType<EditEntryViewModel>(_main.CurrentPane);
+        form.Description = "Gmail pessoal";
+
+        await DragAsync("Gmail", "Bancos");
+        Assert.Same(form, _main.CurrentPane);
+        Assert.Equal("Gmail pessoal", form.Description);
+        Assert.Equal("Bancos", form.SelectedFolder.Name);
+
+        form.CancelCommand.Execute(null);
+        Assert.NotNull(Assert.IsType<EntryDetailViewModel>(_main.CurrentPane).Entry.FolderId);
+    }
+
+    [Fact]
+    public async Task Drop_FolderPageOpen_CountsAgain()
+    {
+        var folder = await AddFolderAsync("Bancos", "Itaú");
+        _vault.Add("Nubank", "1", Key);
+        await _main.LoadAsync();
+        Select(folder.Id);
+
+        await DragAsync("Nubank", "Bancos");
+
+        Assert.Equal("Pasta com 2 senhas", Assert.IsType<FolderDetailViewModel>(_main.CurrentPane).CountText);
+        Assert.Equal("Bancos", _main.SelectedRow?.Name);
+    }
+
+    [Fact]
+    public async Task Drop_VaultFails_SaysWhyAndMovesNothing()
+    {
+        await AddFolderAsync("Bancos");
+        _vault.Add("Itaú", "1", Key);
+        await _main.LoadAsync();
+        _vault.UpdateError = new Application.Exceptions.FolderNotFoundException();
+
+        await DragAsync("Itaú", "Bancos");
+        Assert.Equal("Esta pasta não existe mais no cofre.", _main.MoveError);
+        AssertRows("Bancos", "Itaú");
+
+        _vault.UpdateError = null;
+        await DragAsync("Itaú", "Bancos");
+        Assert.Null(_main.MoveError);
+        AssertRows("Bancos");
+    }
+
+    [Fact]
     public async Task ToggleTheme_WhilePasswordIsRevealed_ChangesOnlyTheTheme()
     {
         var detail = await OpenDetailAsync();
@@ -413,6 +585,15 @@ public sealed class MainViewModelTests
 
     private void Toggle(Guid folderId) =>
         _main.ToggleFolderCommand.Execute(_main.Rows.OfType<FolderRow>().Single(row => row.Id == folderId));
+
+    private VaultRow Row(string name) => _main.Rows.Single(row => row.Name == name);
+
+    /// <param name="over">The row to drop on, or null for outside every folder.</param>
+    private Task DragAsync(string name, string? over)
+    {
+        _main.StartDrag(Assert.IsType<EntryRow>(Row(name)));
+        return _main.DropAsync(over is null ? null : Row(over));
+    }
 
     private void AssertRows(params string[] names) => Assert.Equal(names, _main.Rows.Select(row => row.Name));
 

@@ -12,6 +12,8 @@ public sealed partial class EditEntryViewModel(
     Func<PasswordEntryDto, Task> onSaved,
     Action onCancelled) : PaneViewModel
 {
+    public Guid EntryId => entry.Id;
+
     [ObservableProperty]
     public partial string Description { get; set; } = entry.Description;
 
@@ -38,6 +40,10 @@ public sealed partial class EditEntryViewModel(
     public partial string CurrentKey { get; set; } = string.Empty;
 
     public bool NeedsCurrentKey => NewPassword.Length > 0 || NewKey.Length > 0;
+
+    /// <summary>Follows a move made in the list, so saving the form does not undo it.</summary>
+    public void SelectFolder(Guid? folderId) =>
+        SelectedFolder = Folders.FirstOrDefault(choice => choice.Id == folderId) ?? Folders[0];
 
     [RelayCommand]
     private Task SaveAsync() => RunAsync(async () =>

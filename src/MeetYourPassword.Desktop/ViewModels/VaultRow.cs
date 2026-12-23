@@ -4,8 +4,12 @@ using MeetYourPassword.Application.Dtos;
 namespace MeetYourPassword.Desktop.ViewModels;
 
 /// <summary>A line of the password list: a folder or a password.</summary>
-public abstract class VaultRow : ObservableObject
+public abstract partial class VaultRow : ObservableObject
 {
+    /// <summary>Whether dropping the dragged password now would put it here. Only folders are marked.</summary>
+    [ObservableProperty]
+    public partial bool IsDropTarget { get; set; }
+
     public abstract Guid Id { get; }
 
     public abstract string Name { get; }
@@ -14,8 +18,11 @@ public abstract class VaultRow : ObservableObject
     public abstract string AccessibleName { get; }
 }
 
-public sealed class EntryRow(PasswordEntryDto entry) : VaultRow
+public sealed partial class EntryRow(PasswordEntryDto entry) : VaultRow
 {
+    [ObservableProperty]
+    public partial bool IsDragged { get; set; }
+
     public PasswordEntryDto Entry { get; } = entry;
 
     public override Guid Id => Entry.Id;

@@ -64,6 +64,21 @@ public sealed partial class MainViewModel(
     [ObservableProperty]
     public partial string? ListMessage { get; private set; }
 
+    /// <summary>Why the last dragged password did not move.</summary>
+    [ObservableProperty]
+    public partial string? MoveError { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLeaveFolder))]
+    public partial EntryRow? DraggedRow { get; private set; }
+
+    /// <summary>Whether to show the place that takes a password out of its folder.</summary>
+    public bool CanLeaveFolder => DraggedRow is { IsInFolder: true };
+
+    /// <summary>Whether dropping the dragged password now would take it out of its folder.</summary>
+    [ObservableProperty]
+    public partial bool IsLeavingFolder { get; private set; }
+
     public async Task LoadAsync()
     {
         await RefreshAsync(selectedId: null);
@@ -127,6 +142,61 @@ public sealed partial class MainViewModel(
         for (var remaining = row.Entries.Count; remaining > 0; remaining--)
         {
             Rows.RemoveAt(index + 1);
+        }
+    }
+
+    public void StartDrag(EntryRow row)
+    {
+        row.IsDragged = true;
+        DraggedRow = row;
+    }
+
+    /// <summary>Marks where the dragged password would go.</summary>
+    /// <param name="over">The row under the pointer, or null outside every folder.</param>
+    /// <returns>Whether dropping it there changes anything.</returns>
+    public bool DragOver(VaultRow? over)
+    {
+        var target = FolderIdOf(over);
+        var moves = DraggedRow is { } dragged && dragged.Entry.FolderId != target;
+        MarkDropTarget(moves ? target : null);
+        IsLeavingFolder = moves && target is null;
+        return moves;
+    }
+
+    public void LeaveDropTarget()
+    {
+        MarkDropTarget(folderId: null);
+        IsLeavingFolder = false;
+    }
+
+    public void EndDrag()
+    {
+        LeaveDropTarget();
+        DraggedRow?.IsDragged = false;
+        DraggedRow = null;
+    }
+
+    /// <summary>Moves the dragged password. What is open on the right stays open.</summary>
+    public async Task DropAsync(VaultRow? over)
+    {
+        var entryId = DraggedRow?.Id;
+        var moves = DragOver(over);
+        EndDrag();
+        MoveError = null;
+
+        // Read again by id, because the row may be older than the last change to the password.
+        if (!moves || _allEntries.FirstOrDefault(entry => entry.Id == entryId) is not { } current)
+        {
+            return;
+        }
+
+        try
+        {
+            await MoveAsync(current, FolderIdOf(over));
+        }
+        catch (Exception exception) when (ErrorMessages.For(exception) is not null)
+        {
+            MoveError = ErrorMessages.For(exception);
         }
     }
 
@@ -196,9 +266,14 @@ public sealed partial class MainViewModel(
     private void ShowDetail(PasswordEntryDto entry) =>
         CurrentPane = new EntryDetailViewModel(entry, vault, clipboard, timeProvider, ShowEdit, OnDeletedAsync);
 
+    // The password can change folder while the form is open, so cancelling looks for its current state.
     private void ShowEdit(PasswordEntryDto entry) =>
         CurrentPane = new EditEntryViewModel(
-            entry, FolderChoice.ListFor(_allFolders), vault, OnSavedAsync, () => ShowDetail(entry));
+            entry,
+            FolderChoice.ListFor(_allFolders),
+            vault,
+            OnSavedAsync,
+            () => ShowDetail(_allEntries.FirstOrDefault(current => current.Id == entry.Id) ?? entry));
 
     private void ShowFolder(FolderDto folder) =>
         CurrentPane = new FolderDetailViewModel(
@@ -243,6 +318,29 @@ public sealed partial class MainViewModel(
         await RefreshAsync(entry.Id);
     }
 
+    private async Task MoveAsync(PasswordEntryDto entry, Guid? folderId)
+    {
+        var moved = await vault.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, entry.Description, folderId));
+
+        switch (CurrentPane)
+        {
+            case EntryDetailViewModel detail when detail.Entry.Id == moved.Id:
+                detail.Entry = moved;
+                break;
+            case EditEntryViewModel form when form.EntryId == moved.Id:
+                form.SelectFolder(moved.FolderId);
+                break;
+        }
+
+        await RefreshAsync(OpenItemId);
+
+        // Counts its passwords again.
+        if (CurrentPane is FolderDetailViewModel folder)
+        {
+            ShowFolder(folder.Folder);
+        }
+    }
+
     private async Task OnDeletedAsync()
     {
         await RefreshAsync(selectedId: null);
@@ -259,6 +357,7 @@ public sealed partial class MainViewModel(
 
     private void ApplyFilter(Guid? selectedId)
     {
+        MoveError = null;
         Fill(Rows, BuildRows());
         Fill(Tips, _allTips.Where(tip => MatchesSearch(tip.Description) || MatchesSearch(tip.Text)));
         SelectedRow = Rows.FirstOrDefault(row => row.Id == selectedId);
@@ -298,6 +397,21 @@ public sealed partial class MainViewModel(
         foreach (var entry in _allEntries.Where(entry => entry.FolderId is null && MatchesSearch(entry.Description)))
         {
             yield return new EntryRow(entry);
+        }
+    }
+
+    private static Guid? FolderIdOf(VaultRow? row) => row switch
+    {
+        FolderRow folder => folder.Id,
+        EntryRow entry => entry.Entry.FolderId,
+        _ => null,
+    };
+
+    private void MarkDropTarget(Guid? folderId)
+    {
+        foreach (var row in Rows)
+        {
+            row.IsDropTarget = row.Id == folderId;
         }
     }
 

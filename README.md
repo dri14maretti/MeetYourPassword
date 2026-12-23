@@ -18,7 +18,7 @@ No account, no cloud, no telemetry: the application makes no network calls at al
 ### Features
 
 - Light and dark mode. It follows Windows until you choose one.
-- Folders to group passwords, if you want them. A folder has no key: each password keeps its own.
+- Folders to group passwords, if you want them. Drag a password into a folder, to another one, or back out. A folder has no key: each password keeps its own.
 - Search, editing and deleting.
 - An open password hides itself after 30 seconds, or when the window is minimized.
 - A copied password is cleared from the clipboard after 30 seconds, and is marked to stay out of the Windows clipboard history and cloud sync.
@@ -85,7 +85,7 @@ Open the Start menu and type `meet your password` or `password manager`. Close t
 
 Everything is in one file: `%LOCALAPPDATA%\MeetYourPassword\vault.db`. To back it up, close the application and copy that file somewhere safe. You still need your keys to open what is inside.
 
-A new version may upgrade this file the first time it opens it, and older versions then refuse to open it. Version 1.2.0 does this to add folders, so make a copy before updating.
+A new version may upgrade this file the first time it opens it, and older versions then refuse to open it. Updating from version 1.1.0 or older does this, to add folders, so make a copy first.
 
 ## Development
 

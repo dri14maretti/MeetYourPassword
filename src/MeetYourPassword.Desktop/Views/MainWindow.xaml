@@ -35,6 +35,26 @@
             <Button DockPanel.Dock="Bottom" Style="{StaticResource PrimaryButton}" Margin="0,12,0,0"
                     Content="{Binding NewItemText}" ToolTip="Ctrl+N" Command="{Binding NewItemCommand}" />
 
+            <!-- Shown while a password is dragged out of a folder, because a full list has no empty space to drop it on. -->
+            <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="10,12" CornerRadius="8" BorderThickness="2"
+                    AllowDrop="True" DragEnter="OnDragOutside" DragOver="OnDragOutside" DragLeave="OnDragLeave" Drop="OnDropOutside"
+                    Visibility="{Binding CanLeaveFolder, Converter={StaticResource VisibleWhenTrue}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource FieldBorder}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLeavingFolder}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource MistDeep}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource Cobalt}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Style="{StaticResource Text}" Foreground="{DynamicResource Ink}" TextAlignment="Center"
+                           Text="Solte aqui para tirar da pasta" />
+            </Border>
+
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0" Command="{Binding ToggleThemeCommand}"
                         Content="{Binding ThemeIcon}" ToolTip="{Binding ThemeActionText}"
@@ -74,16 +94,25 @@
             </Border>
 
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Message}" Margin="12,4" Text="{Binding ListMessage, TargetNullValue=''}" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource ErrorMessage}" Margin="12,4" Text="{Binding MoveError, TargetNullValue=''}" />
 
             <Grid>
                 <!-- Without an ItemTemplate, each row uses the template of its type. -->
-                <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Senhas guardadas"
+                <ListBox x:Name="RowList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Senhas guardadas"
                          Style="{StaticResource ItemList}" ItemTemplate="{x:Null}" TextSearch.TextPath="Name"
-                         PreviewKeyDown="OnRowKeyDown" MouseLeftButtonUp="OnRowClick"
+                         PreviewKeyDown="OnRowKeyDown" PreviewMouseLeftButtonDown="OnRowPress"
+                         PreviewMouseMove="OnRowDrag" MouseLeftButtonUp="OnRowClick"
+                         AllowDrop="True" DragEnter="OnDragOverList" DragOver="OnDragOverList" DragLeave="OnDragLeave" Drop="OnDropOnList"
                          Visibility="{Binding IsShowingPasswords, Converter={StaticResource VisibleWhenTrue}}">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource EntryItem}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource MistDeep}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Cobalt}" />
+                                </DataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.Resources>
@@ -92,6 +121,9 @@
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsInFolder}" Value="True">
                                     <Setter TargetName="Description" Property="Margin" Value="24,0,0,0" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDragged}" Value="True">
+                                    <Setter TargetName="Description" Property="Opacity" Value="0.5" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>

@@ -18,6 +18,11 @@ internal sealed class FakeVault : IPasswordVaultService
     /// <summary>The same for CreateAsync.</summary>
     public TaskCompletionSource? CreateGate { get; set; }
 
+    /// <summary>When set, UpdateAsync fails with it.</summary>
+    public Exception? UpdateError { get; set; }
+
+    public int UpdateCount { get; private set; }
+
     public PasswordEntryDto Add(string description, string password, string key, Guid? folderId = null)
     {
         var entry = new PasswordEntryDto(Guid.NewGuid(), description, folderId, "AAAA", DateTime.UtcNow, DateTime.UtcNow);
@@ -50,6 +55,12 @@ internal sealed class FakeVault : IPasswordVaultService
 
     public Task<PasswordEntryDto> UpdateAsync(UpdatePasswordEntryDto request, CancellationToken cancellationToken = default)
     {
+        if (UpdateError is not null)
+        {
+            throw UpdateError;
+        }
+
+        UpdateCount++;
         var item = _items[request.Id];
         var entry = item.Entry with { Description = request.Description, FolderId = request.FolderId };
         _items[request.Id] = item with { Entry = entry };
