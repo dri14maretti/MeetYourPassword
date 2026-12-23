@@ -7,7 +7,7 @@ namespace MeetYourPassword.Infrastructure.Persistence;
 /// <summary>Opens the SQLite vault file and creates or upgrades its schema.</summary>
 public sealed class VaultDatabase
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     private readonly string _filePath;
     private readonly string _connectionString;
@@ -40,7 +40,8 @@ public sealed class VaultDatabase
                 return;
             }
 
-            // Version 2 only added the tips table, so the same script creates a vault and upgrades version 1.
+            // Creates the tables as versions 1 and 2 had them, when missing, and then makes the changes of version 3.
+            // The same script therefore creates a new vault and upgrades every older one.
             command.CommandText = $"""
                 BEGIN IMMEDIATE;
                 CREATE TABLE IF NOT EXISTS password_entries (
@@ -62,6 +63,11 @@ public sealed class VaultDatabase
                     description TEXT NOT NULL,
                     text        TEXT NOT NULL
                 ) STRICT;
+                CREATE TABLE folders (
+                    id   TEXT NOT NULL PRIMARY KEY,
+                    name TEXT NOT NULL
+                ) STRICT;
+                ALTER TABLE password_entries ADD COLUMN folder_id TEXT NULL REFERENCES folders (id) ON DELETE SET NULL;
                 PRAGMA user_version = {SchemaVersion};
                 COMMIT;
                 """;
@@ -97,8 +103,9 @@ public sealed class VaultDatabase
             await connection.OpenAsync(cancellationToken);
             await using var command = connection.CreateCommand();
 
-            // Overwrites deleted data with zeros, so replaced secrets do not linger in the file.
-            command.CommandText = "PRAGMA secure_delete = ON;";
+            // secure_delete overwrites deleted data with zeros, so replaced secrets do not linger in the file.
+            // foreign_keys makes deleting a folder take its entries out of it.
+            command.CommandText = "PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;";
             await command.ExecuteNonQueryAsync(cancellationToken);
             return connection;
         }

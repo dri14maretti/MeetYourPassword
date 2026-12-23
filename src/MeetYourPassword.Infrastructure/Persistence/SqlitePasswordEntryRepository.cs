@@ -10,7 +10,7 @@ public sealed class SqlitePasswordEntryRepository(VaultDatabase database) : IPas
 {
     private const string SelectSql = """
         SELECT id, description, format_version, kdf_memory_kib, kdf_iterations, kdf_parallelism,
-               salt, nonce, tag, cipher_text, created_at_utc, updated_at_utc
+               salt, nonce, tag, cipher_text, created_at_utc, updated_at_utc, folder_id
         FROM password_entries
         """;
 
@@ -51,10 +51,10 @@ public sealed class SqlitePasswordEntryRepository(VaultDatabase database) : IPas
                 command.CommandText = """
                     INSERT INTO password_entries (
                         id, description, format_version, kdf_memory_kib, kdf_iterations, kdf_parallelism,
-                        salt, nonce, tag, cipher_text, created_at_utc, updated_at_utc)
+                        salt, nonce, tag, cipher_text, created_at_utc, updated_at_utc, folder_id)
                     VALUES (
                         $id, $description, $formatVersion, $memoryKiB, $iterations, $parallelism,
-                        $salt, $nonce, $tag, $cipherText, $createdAt, $updatedAt);
+                        $salt, $nonce, $tag, $cipherText, $createdAt, $updatedAt, $folderId);
                     """;
                 AddMutableParameters(command, entry);
                 command.Parameters.AddWithValue("$createdAt", Format(entry.CreatedAtUtc));
@@ -73,7 +73,8 @@ public sealed class SqlitePasswordEntryRepository(VaultDatabase database) : IPas
                     UPDATE password_entries
                     SET description = $description, format_version = $formatVersion, kdf_memory_kib = $memoryKiB,
                         kdf_iterations = $iterations, kdf_parallelism = $parallelism, salt = $salt, nonce = $nonce,
-                        tag = $tag, cipher_text = $cipherText, updated_at_utc = $updatedAt
+                        tag = $tag, cipher_text = $cipherText, updated_at_utc = $updatedAt,
+                        folder_id = $folderId
                     WHERE id = $id;
                     """;
                 AddMutableParameters(command, entry);
@@ -105,6 +106,7 @@ public sealed class SqlitePasswordEntryRepository(VaultDatabase database) : IPas
         command.Parameters.AddWithValue("$nonce", secret.Nonce.ToArray());
         command.Parameters.AddWithValue("$tag", secret.Tag.ToArray());
         command.Parameters.AddWithValue("$cipherText", secret.CipherText.ToArray());
+        command.Parameters.AddWithValue("$folderId", entry.FolderId is { } folderId ? Format(folderId) : DBNull.Value);
         command.Parameters.AddWithValue("$updatedAt", Format(entry.UpdatedAtUtc));
     }
 
@@ -124,6 +126,7 @@ public sealed class SqlitePasswordEntryRepository(VaultDatabase database) : IPas
                 Guid.Parse(reader.GetString(0)),
                 reader.GetString(1),
                 secret,
+                reader.IsDBNull(12) ? null : Guid.Parse(reader.GetString(12)),
                 ParseUtc(reader.GetString(10)),
                 ParseUtc(reader.GetString(11)));
         }

@@ -12,6 +12,12 @@
         </Border>
         <TextBlock Style="{StaticResource FieldHint}" Text="Por exemplo, Gmail pessoal. Fica visível na lista, então não escreva a senha aqui." />
 
+        <StackPanel Visibility="{Binding HasFolders, Converter={StaticResource VisibleWhenTrue}}">
+            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Pasta" />
+            <ComboBox Style="{StaticResource ChoiceField}" AutomationProperties.Name="Pasta"
+                      ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}" />
+        </StackPanel>
+
         <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Senha" />
         <c:SecretField FieldName="Senha" Value="{Binding Password}" />
 

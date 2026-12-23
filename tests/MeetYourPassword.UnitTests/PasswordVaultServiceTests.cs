@@ -17,7 +17,8 @@ public sealed class PasswordVaultServiceTests
     private readonly PasswordVaultService _service;
 
     public PasswordVaultServiceTests() =>
-        _service = new PasswordVaultService(_repository, new InMemoryTipRepository(), new Argon2AesGcmSecretCipher(), _time);
+        _service = new PasswordVaultService(
+            _repository, new InMemoryFolderRepository(), new InMemoryTipRepository(), new Argon2AesGcmSecretCipher(), _time);
 
     [Fact]
     public async Task RevealAsync_RightKey_ReturnsPassword()
@@ -60,7 +61,7 @@ public sealed class PasswordVaultServiceTests
         var entry = await CreateAsync();
         _time.Advance(TimeSpan.FromMinutes(5));
 
-        var updated = await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail pessoal"));
+        var updated = await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail pessoal", null));
 
         Assert.Equal("Gmail pessoal", updated.Description);
         Assert.Equal(entry.CreatedAtUtc.AddMinutes(5), updated.UpdatedAtUtc);
@@ -72,7 +73,7 @@ public sealed class PasswordVaultServiceTests
     {
         var entry = await CreateAsync();
 
-        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", Key, NewPassword: "nova"));
+        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", null, Key, NewPassword: "nova"));
 
         Assert.Equal("nova", await _service.RevealAsync(entry.Id, Key));
     }
@@ -82,7 +83,7 @@ public sealed class PasswordVaultServiceTests
     {
         var entry = await CreateAsync();
 
-        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", Key, NewKey: "chave-nova"));
+        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", null, Key, NewKey: "chave-nova"));
 
         Assert.Equal("S3nha!", await _service.RevealAsync(entry.Id, "chave-nova"));
         await Assert.ThrowsAsync<WrongKeyException>(() => _service.RevealAsync(entry.Id, Key));
@@ -94,7 +95,7 @@ public sealed class PasswordVaultServiceTests
         var entry = await CreateAsync();
 
         await Assert.ThrowsAsync<WrongKeyException>(() => _service.UpdateAsync(
-            new UpdatePasswordEntryDto(entry.Id, "Outro nome", "chave-errada", NewPassword: "nova")));
+            new UpdatePasswordEntryDto(entry.Id, "Outro nome", null, "chave-errada", NewPassword: "nova")));
 
         Assert.Equal("Gmail", (await _service.ListAsync()).Single().Description);
         Assert.Equal("S3nha!", await _service.RevealAsync(entry.Id, Key));
@@ -106,7 +107,7 @@ public sealed class PasswordVaultServiceTests
         var entry = await CreateAsync();
 
         var exception = await Assert.ThrowsAsync<VaultRuleException>(
-            () => _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", NewPassword: "nova")));
+            () => _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", null, NewPassword: "nova")));
 
         Assert.Equal(VaultRule.KeyRequired, exception.Rule);
     }
@@ -121,6 +122,76 @@ public sealed class PasswordVaultServiceTests
         Assert.Empty(await _service.ListAsync());
         await Assert.ThrowsAsync<EntryNotFoundException>(() => _service.DeleteAsync(entry.Id));
         await Assert.ThrowsAsync<EntryNotFoundException>(() => _service.RevealAsync(entry.Id, Key));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_FolderOnly_MovesInAndOutWithoutKey()
+    {
+        var folder = await _service.CreateFolderAsync("Bancos");
+        var entry = await CreateAsync();
+        Assert.Null(entry.FolderId);
+
+        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", folder.Id));
+        Assert.Equal(folder.Id, (await _service.ListAsync()).Single().FolderId);
+
+        await _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", null));
+        Assert.Null((await _service.ListAsync()).Single().FolderId);
+        Assert.Equal("S3nha!", await _service.RevealAsync(entry.Id, Key));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WrongCurrentKey_DoesNotMoveEntry()
+    {
+        var folder = await _service.CreateFolderAsync("Bancos");
+        var entry = await CreateAsync();
+
+        await Assert.ThrowsAsync<WrongKeyException>(() => _service.UpdateAsync(
+            new UpdatePasswordEntryDto(entry.Id, "Gmail", folder.Id, "chave-errada", NewPassword: "nova")));
+
+        Assert.Null((await _service.ListAsync()).Single().FolderId);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_MissingFolder_ThrowAndChangeNothing()
+    {
+        var entry = await CreateAsync();
+
+        await Assert.ThrowsAsync<FolderNotFoundException>(
+            () => _service.CreateAsync(new CreatePasswordEntryDto("Banco", "1234", Key, Guid.NewGuid())));
+        await Assert.ThrowsAsync<FolderNotFoundException>(
+            () => _service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Outro nome", Guid.NewGuid())));
+
+        Assert.Equal(entry, Assert.Single(await _service.ListAsync()));
+    }
+
+    [Fact]
+    public async Task Folders_CreateRenameDelete_RoundTrip()
+    {
+        var created = await _service.CreateFolderAsync("  Bancos ");
+        Assert.Equal("Bancos", created.Name);
+
+        // Changing only the letter case does not conflict with the folder itself.
+        var renamed = await _service.RenameFolderAsync(created with { Name = "BANCOS" });
+        Assert.Equal(renamed, Assert.Single(await _service.ListFoldersAsync()));
+
+        await _service.DeleteFolderAsync(created.Id);
+        Assert.Empty(await _service.ListFoldersAsync());
+        await Assert.ThrowsAsync<FolderNotFoundException>(() => _service.DeleteFolderAsync(created.Id));
+        await Assert.ThrowsAsync<FolderNotFoundException>(() => _service.RenameFolderAsync(renamed));
+    }
+
+    [Fact]
+    public async Task Folders_NameOfAnotherFolder_BreaksRuleAndChangesNothing()
+    {
+        await _service.CreateFolderAsync("Saúde");
+        var other = await _service.CreateFolderAsync("Bancos");
+
+        var onCreate = await Assert.ThrowsAsync<VaultRuleException>(() => _service.CreateFolderAsync(" SAÚDE "));
+        var onRename = await Assert.ThrowsAsync<VaultRuleException>(
+            () => _service.RenameFolderAsync(other with { Name = "saúde" }));
+
+        Assert.Equal((VaultRule.FolderNameTaken, VaultRule.FolderNameTaken), (onCreate.Rule, onRename.Rule));
+        Assert.Equal(["Bancos", "Saúde"], (await _service.ListFoldersAsync()).Select(folder => folder.Name).Order());
     }
 
     [Fact]
@@ -151,7 +222,7 @@ public sealed class PasswordVaultServiceTests
     public void ToString_RequestsCarryingSecrets_NeverPrintThem()
     {
         var create = new CreatePasswordEntryDto("Gmail", "S3nha!", Key).ToString();
-        var update = new UpdatePasswordEntryDto(Guid.NewGuid(), "Gmail", Key, "S3nha!", "chave-nova").ToString();
+        var update = new UpdatePasswordEntryDto(Guid.NewGuid(), "Gmail", null, Key, "S3nha!", "chave-nova").ToString();
 
         Assert.Equal(nameof(CreatePasswordEntryDto), create);
         Assert.Equal(nameof(UpdatePasswordEntryDto), update);
@@ -159,6 +230,31 @@ public sealed class PasswordVaultServiceTests
 
     private Task<PasswordEntryDto> CreateAsync() =>
         _service.CreateAsync(new CreatePasswordEntryDto("Gmail", "S3nha!", Key));
+
+    /// <summary>Taking the entries out of a deleted folder is the database's work, tested with the real one.</summary>
+    private sealed class InMemoryFolderRepository : IFolderRepository
+    {
+        private readonly Dictionary<Guid, string> _names = [];
+
+        public Task<IReadOnlyList<Folder>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Folder>>([.. _names.Select(item => new Folder(item.Key, item.Value))]);
+
+        public Task AddAsync(Folder folder, CancellationToken cancellationToken = default)
+        {
+            _names.Add(folder.Id, folder.Name);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> UpdateAsync(Folder folder, CancellationToken cancellationToken = default)
+        {
+            var exists = _names.ContainsKey(folder.Id);
+            _names[folder.Id] = folder.Name;
+            return Task.FromResult(exists);
+        }
+
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_names.Remove(id));
+    }
 
     private sealed class InMemoryTipRepository : ITipRepository
     {
@@ -215,6 +311,6 @@ public sealed class PasswordVaultServiceTests
             Task.FromResult(_entries.Remove(id));
 
         private static PasswordEntry Copy(PasswordEntry entry) =>
-            new(entry.Id, entry.Description, entry.Secret, entry.CreatedAtUtc, entry.UpdatedAtUtc);
+            new(entry.Id, entry.Description, entry.Secret, entry.FolderId, entry.CreatedAtUtc, entry.UpdatedAtUtc);
     }
 }

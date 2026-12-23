@@ -7,12 +7,21 @@ namespace MeetYourPassword.Desktop.ViewModels;
 
 public sealed partial class EditEntryViewModel(
     PasswordEntryDto entry,
+    IReadOnlyList<FolderChoice> folders,
     IPasswordVaultService vault,
     Func<PasswordEntryDto, Task> onSaved,
     Action onCancelled) : PaneViewModel
 {
     [ObservableProperty]
     public partial string Description { get; set; } = entry.Description;
+
+    /// <summary>"No folder" first, then every folder.</summary>
+    public IReadOnlyList<FolderChoice> Folders { get; } = folders;
+
+    public bool HasFolders => Folders.Count > 1;
+
+    [ObservableProperty]
+    public partial FolderChoice SelectedFolder { get; set; } = folders.FirstOrDefault(choice => choice.Id == entry.FolderId) ?? folders[0];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsCurrentKey))]
@@ -40,7 +49,7 @@ public sealed partial class EditEntryViewModel(
         }
 
         var updated = await vault.UpdateAsync(
-            new UpdatePasswordEntryDto(entry.Id, Description, CurrentKey, NewPassword, NewKey));
+            new UpdatePasswordEntryDto(entry.Id, Description, SelectedFolder.Id, CurrentKey, NewPassword, NewKey));
         await onSaved(updated);
     });
 

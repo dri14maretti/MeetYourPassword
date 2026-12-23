@@ -4,7 +4,7 @@ A free, open source password manager for Windows that works only on your compute
 
 No account, no cloud, no telemetry: the application makes no network calls at all. The interface is in Brazilian Portuguese.
 
-![An open password in dark mode](docs/screenshot.png)
+![Passwords grouped in folders, with one open in dark mode](docs/screenshot.png)
 
 > [!WARNING]
 > If you forget the key of a password, that password is lost. There is no reset, no recovery code and no master key.
@@ -18,6 +18,7 @@ No account, no cloud, no telemetry: the application makes no network calls at al
 ### Features
 
 - Light and dark mode. It follows Windows until you choose one.
+- Folders to group passwords, if you want them. A folder has no key: each password keeps its own.
 - Search, editing and deleting.
 - An open password hides itself after 30 seconds, or when the window is minimized.
 - A copied password is cleared from the clipboard after 30 seconds, and is marked to stay out of the Windows clipboard history and cloud sync.
@@ -34,7 +35,7 @@ No account, no cloud, no telemetry: the application makes no network calls at al
 
 ### What it does not protect
 
-- **Descriptions and tips are stored readable.** Never write a password or a key in them.
+- **Descriptions, folder names and tips are stored readable.** Never write a password or a key in them.
 - Malware already running under your Windows account could read a password while it is open.
 - If Windows or the Task Manager kills the application within 30 seconds of a copy, the password stays on the clipboard.
 - There is no automatic backup. See [Your data](#your-data).
@@ -83,6 +84,8 @@ Open the Start menu and type `meet your password` or `password manager`. Close t
 ## Your data
 
 Everything is in one file: `%LOCALAPPDATA%\MeetYourPassword\vault.db`. To back it up, close the application and copy that file somewhere safe. You still need your keys to open what is inside.
+
+A new version may upgrade this file the first time it opens it, and older versions then refuse to open it. Version 1.2.0 does this to add folders, so make a copy before updating.
 
 ## Development
 

@@ -10,5 +10,7 @@ public sealed class EntryNotFoundException() : Exception("The entry no longer ex
 
 public sealed class TipNotFoundException() : Exception("The tip no longer exists.");
 
+public sealed class FolderNotFoundException() : Exception("The folder no longer exists.");
+
 public sealed class VaultStorageException(string message, Exception? innerException = null)
     : Exception(message, innerException);

@@ -11,6 +11,12 @@
                      Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
         </Border>
 
+        <StackPanel Visibility="{Binding HasFolders, Converter={StaticResource VisibleWhenTrue}}">
+            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Pasta" />
+            <ComboBox Style="{StaticResource ChoiceField}" AutomationProperties.Name="Pasta"
+                      ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}" />
+        </StackPanel>
+
         <TextBlock Style="{StaticResource FieldLabel}" Margin="0,20,0,6" Text="Nova senha" />
         <c:SecretField FieldName="Nova senha" Value="{Binding NewPassword}" />
         <TextBlock Style="{StaticResource FieldHint}" Text="Deixe em branco para manter a senha atual." />

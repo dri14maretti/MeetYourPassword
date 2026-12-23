@@ -12,11 +12,14 @@
         <DataTemplate DataType="{x:Type vm:CreateEntryViewModel}"><views:CreateEntryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:EditEntryViewModel}"><views:EditEntryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:EntryDetailViewModel}"><views:EntryDetailView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FolderFormViewModel}"><views:FolderFormView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FolderDetailViewModel}"><views:FolderDetailView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TipFormViewModel}"><views:TipFormView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TipDetailViewModel}"><views:TipDetailView /></DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewItemCommand}" />
+        <KeyBinding Key="N" Modifiers="Control+Shift" Command="{Binding NewFolderCommand}" />
     </Window.InputBindings>
 
     <Grid>
@@ -26,6 +29,9 @@
         </Grid.ColumnDefinitions>
 
         <DockPanel Margin="16,8,16,16">
+            <Button DockPanel.Dock="Bottom" Style="{StaticResource QuietButton}" Margin="0,6,0,0"
+                    Content="Nova pasta" ToolTip="Ctrl+Shift+N" Command="{Binding NewFolderCommand}"
+                    Visibility="{Binding IsShowingPasswords, Converter={StaticResource VisibleWhenTrue}}" />
             <Button DockPanel.Dock="Bottom" Style="{StaticResource PrimaryButton}" Margin="0,12,0,0"
                     Content="{Binding NewItemText}" ToolTip="Ctrl+N" Command="{Binding NewItemCommand}" />
 
@@ -70,9 +76,43 @@
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Message}" Margin="12,4" Text="{Binding ListMessage, TargetNullValue=''}" />
 
             <Grid>
-                <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" AutomationProperties.Name="Senhas guardadas"
-                         Style="{StaticResource ItemList}"
-                         Visibility="{Binding IsShowingPasswords, Converter={StaticResource VisibleWhenTrue}}" />
+                <!-- Without an ItemTemplate, each row uses the template of its type. -->
+                <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Senhas guardadas"
+                         Style="{StaticResource ItemList}" ItemTemplate="{x:Null}" TextSearch.TextPath="Name"
+                         PreviewKeyDown="OnRowKeyDown" MouseLeftButtonUp="OnRowClick"
+                         Visibility="{Binding IsShowingPasswords, Converter={StaticResource VisibleWhenTrue}}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource EntryItem}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.Resources>
+                        <DataTemplate DataType="{x:Type vm:EntryRow}">
+                            <TextBlock x:Name="Description" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsInFolder}" Value="True">
+                                    <Setter TargetName="Description" Property="Margin" Value="24,0,0,0" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type vm:FolderRow}">
+                            <DockPanel Background="Transparent">
+                                <!-- Opens the folder and keeps what is on the right. The keyboard uses the row itself. -->
+                                <Button x:Name="Arrow" Style="{StaticResource RowIcon}" Focusable="False" Content="&#xE76C;"
+                                        Command="{Binding DataContext.ToggleFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        CommandParameter="{Binding}" ToolTip="Abrir ou fechar"
+                                        AutomationProperties.Name="{Binding Name, StringFormat='Abrir ou fechar {0}'}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Entries.Count}" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                    <Setter TargetName="Arrow" Property="Content" Value="&#xE70D;" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.Resources>
+                </ListBox>
                 <ListBox ItemsSource="{Binding Tips}" SelectedItem="{Binding SelectedTip}" AutomationProperties.Name="Dicas guardadas"
                          Style="{StaticResource ItemList}"
                          Visibility="{Binding IsShowingTips, Converter={StaticResource VisibleWhenTrue}}" />

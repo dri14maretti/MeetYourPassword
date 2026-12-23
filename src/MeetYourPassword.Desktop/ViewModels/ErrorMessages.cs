@@ -17,6 +17,7 @@ public static class ErrorMessages
         WrongKeyException => "Esta chave não abre esta senha. Confira maiúsculas, acentos e espaços.",
         EntryNotFoundException => "Esta senha não existe mais no cofre.",
         TipNotFoundException => "Esta dica não existe mais no cofre.",
+        FolderNotFoundException => "Esta pasta não existe mais no cofre.",
         VaultStorageException => "Não foi possível acessar o arquivo do cofre. Verifique se ele não está aberto em outro programa.",
         _ => null,
     };
@@ -31,6 +32,9 @@ public static class ErrorMessages
         VaultRule.KeyTooShort => $"A chave precisa ter pelo menos {SecretRules.KeyMinLength} caracteres.",
         VaultRule.TipTextRequired => "Escreva a dica.",
         VaultRule.TipTextTooLong => $"A dica pode ter até {Tip.TextMaxLength} caracteres.",
+        VaultRule.FolderNameRequired => "Escreva o nome da pasta.",
+        VaultRule.FolderNameTooLong => $"O nome da pasta pode ter até {Folder.NameMaxLength} caracteres.",
+        VaultRule.FolderNameTaken => "Já existe uma pasta com esse nome.",
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Rule without a message."),
     };
 }

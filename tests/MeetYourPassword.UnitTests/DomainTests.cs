@@ -9,7 +9,7 @@ public sealed class DomainTests
     [Fact]
     public void Constructor_ValidInput_TrimsDescription()
     {
-        var entry = new PasswordEntry(Guid.NewGuid(), "  Gmail  ", Secret(), Now);
+        var entry = new PasswordEntry(Guid.NewGuid(), "  Gmail  ", Secret(), null, Now);
 
         Assert.Equal("Gmail", entry.Description);
         Assert.Equal(Now, entry.UpdatedAtUtc);
@@ -19,24 +19,24 @@ public sealed class DomainTests
     [InlineData("")]
     [InlineData("   ")]
     public void Constructor_BlankDescription_BreaksDescriptionRequired(string description) =>
-        AssertRule(VaultRule.DescriptionRequired, () => new PasswordEntry(Guid.NewGuid(), description, Secret(), Now));
+        AssertRule(VaultRule.DescriptionRequired, () => new PasswordEntry(Guid.NewGuid(), description, Secret(), null, Now));
 
     [Fact]
     public void Constructor_DescriptionOverLimit_BreaksDescriptionTooLong()
     {
         var description = new string('a', PasswordEntry.DescriptionMaxLength + 1);
 
-        AssertRule(VaultRule.DescriptionTooLong, () => new PasswordEntry(Guid.NewGuid(), description, Secret(), Now));
+        AssertRule(VaultRule.DescriptionTooLong, () => new PasswordEntry(Guid.NewGuid(), description, Secret(), null, Now));
     }
 
     [Fact]
     public void Constructor_EmptyId_Throws() =>
-        Assert.Throws<ArgumentException>(() => new PasswordEntry(Guid.Empty, "Gmail", Secret(), Now));
+        Assert.Throws<ArgumentException>(() => new PasswordEntry(Guid.Empty, "Gmail", Secret(), null, Now));
 
     [Fact]
     public void Constructor_LocalTime_Throws() =>
         Assert.Throws<ArgumentException>(
-            () => new PasswordEntry(Guid.NewGuid(), "Gmail", Secret(), DateTime.SpecifyKind(Now, DateTimeKind.Local)));
+            () => new PasswordEntry(Guid.NewGuid(), "Gmail", Secret(), null, DateTime.SpecifyKind(Now, DateTimeKind.Local)));
 
     [Fact]
     public void EnsureValidNewKey_SevenCharacters_BreaksKeyTooShort() =>

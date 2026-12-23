@@ -7,6 +7,7 @@ namespace MeetYourPassword.Application.Services;
 
 public sealed class PasswordVaultService(
     IPasswordEntryRepository repository,
+    IFolderRepository folders,
     ITipRepository tips,
     ISecretCipher cipher,
     TimeProvider timeProvider) : IPasswordVaultService
@@ -27,10 +28,11 @@ public sealed class PasswordVaultService(
         var description = PasswordEntry.NormalizeDescription(request.Description);
         SecretRules.EnsureValidPassword(request.Password);
         SecretRules.EnsureValidNewKey(request.Key);
+        await EnsureFolderExistsAsync(request.FolderId, cancellationToken);
 
         var id = Guid.NewGuid();
         var secret = await Task.Run(() => cipher.Encrypt(id, request.Password, request.Key), cancellationToken);
-        var entry = new PasswordEntry(id, description, secret, UtcNow());
+        var entry = new PasswordEntry(id, description, secret, request.FolderId, UtcNow());
 
         await repository.AddAsync(entry, cancellationToken);
         return ToDto(entry);
@@ -68,6 +70,7 @@ public sealed class PasswordVaultService(
         }
 
         var entry = await GetAsync(request.Id, cancellationToken);
+        await EnsureFolderExistsAsync(request.FolderId, cancellationToken);
 
         if (changesPassword || changesKey)
         {
@@ -88,6 +91,7 @@ public sealed class PasswordVaultService(
         }
 
         entry.Rename(description, UtcNow());
+        entry.MoveTo(request.FolderId, UtcNow());
 
         if (!await repository.UpdateAsync(entry, cancellationToken))
         {
@@ -102,6 +106,44 @@ public sealed class PasswordVaultService(
         if (!await repository.DeleteAsync(id, cancellationToken))
         {
             throw new EntryNotFoundException();
+        }
+    }
+
+    public async Task<IReadOnlyList<FolderDto>> ListFoldersAsync(CancellationToken cancellationToken = default)
+    {
+        var all = await folders.ListAsync(cancellationToken);
+        return [.. all.Select(ToDto)];
+    }
+
+    public async Task<FolderDto> CreateFolderAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var folder = new Folder(Guid.NewGuid(), name);
+        EnsureNameIsFree(folder, await folders.ListAsync(cancellationToken));
+        await folders.AddAsync(folder, cancellationToken);
+        return ToDto(folder);
+    }
+
+    public async Task<FolderDto> RenameFolderAsync(FolderDto folder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var all = await folders.ListAsync(cancellationToken);
+        var stored = all.FirstOrDefault(candidate => candidate.Id == folder.Id) ?? throw new FolderNotFoundException();
+        stored.Rename(folder.Name);
+        EnsureNameIsFree(stored, all);
+
+        if (!await folders.UpdateAsync(stored, cancellationToken))
+        {
+            throw new FolderNotFoundException();
+        }
+
+        return ToDto(stored);
+    }
+
+    public async Task DeleteFolderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!await folders.DeleteAsync(id, cancellationToken))
+        {
+            throw new FolderNotFoundException();
         }
     }
 
@@ -146,7 +188,25 @@ public sealed class PasswordVaultService(
     private async Task<PasswordEntry> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await repository.FindAsync(id, cancellationToken) ?? throw new EntryNotFoundException();
 
+    private async Task EnsureFolderExistsAsync(Guid? folderId, CancellationToken cancellationToken)
+    {
+        if (folderId is not null && (await folders.ListAsync(cancellationToken)).All(folder => folder.Id != folderId))
+        {
+            throw new FolderNotFoundException();
+        }
+    }
+
+    private static void EnsureNameIsFree(Folder folder, IEnumerable<Folder> all)
+    {
+        if (all.Any(folder.ConflictsWith))
+        {
+            throw new VaultRuleException(VaultRule.FolderNameTaken);
+        }
+    }
+
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
+
+    private static FolderDto ToDto(Folder folder) => new(folder.Id, folder.Name);
 
     private static TipDto ToDto(Tip tip) => new(tip.Id, tip.Description, tip.Text);
 
@@ -154,6 +214,7 @@ public sealed class PasswordVaultService(
     {
         var cipherText = entry.Secret.CipherText;
         var preview = Convert.ToBase64String(cipherText[..Math.Min(PreviewByteCount, cipherText.Length)]);
-        return new PasswordEntryDto(entry.Id, entry.Description, preview, entry.CreatedAtUtc, entry.UpdatedAtUtc);
+        return new PasswordEntryDto(
+            entry.Id, entry.Description, entry.FolderId, preview, entry.CreatedAtUtc, entry.UpdatedAtUtc);
     }
 }

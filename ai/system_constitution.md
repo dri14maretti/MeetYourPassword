@@ -48,7 +48,7 @@ This Article outranks every other Article and every feature request.
 
 1. **The key is never stored.** Not in plain text, not encrypted, not hashed, not as a check value, on disk or anywhere else. The only test of a key is trying to decrypt with it. The user may write tips under *Dicas* (Article III, Section 10). The application never creates a tip, never fills one in from a key, and never links one to an entry.
 2. **There is no recovery.** No master key, back door, recovery code or reset may exist. An entry whose key is forgotten can only be deleted, and the interface must say so where the key is chosen.
-3. **Passwords are stored only encrypted.** Entry descriptions and tips are the only user text stored readable, and the interface must say so where they are typed.
+3. **Passwords are stored only encrypted.** Entry descriptions, folder names and tips are the only user text stored readable, and the interface must say so where they are typed.
 4. **One key per password.** Each entry is encrypted on its own, with its own salt. Opening one entry never opens another, even when the user reuses a key.
 5. **Secrets never leave the process** except through the clipboard, at the user's request (Article IV). They never appear in logs, exception messages, `ToString()` output, window titles, file names or command lines.
 6. **No network.** The application makes no network call of any kind. This includes telemetry, update checks and crash reports.
@@ -58,7 +58,7 @@ This Article outranks every other Article and every feature request.
 
 ## ARTICLE III — Business Rules
 
-1. An entry has a description, an encrypted password, a creation time and an update time. Times are UTC.
+1. An entry has a description, an encrypted password, a creation time and an update time. Times are UTC. An entry may be in one folder, or in none.
 2. **Description**: required, trimmed, at most 120 characters. It need not be unique.
 3. **Password**: required, at most 1024 characters, stored exactly as typed, including spaces at the ends.
 4. **Key**: at least 8 characters when it is chosen, and not only spaces. The minimum is not checked when unlocking, so raising it never locks an older entry.
@@ -68,6 +68,7 @@ This Article outranks every other Article and every feature request.
 8. A wrong key and damaged data give the same error, because they cannot be told apart.
 9. The application has no users, accounts or sign-in.
 10. **Tip**: a tip has a description (required, trimmed, at most 120 characters) and a text (required, at most 500 characters), and nothing else. It must never contain a key, and the interface must say so where it is typed. Deleting one needs a confirmation.
+11. **Folder**: a folder has only a name (required, trimmed, at most 60 characters, unique ignoring letter case). Folders do not contain other folders. Moving an entry needs no key. Deleting a folder needs a confirmation and never deletes an entry: its entries go back to the main list.
 
 ---
 
@@ -134,3 +135,4 @@ Only the human maintainer may amend this Constitution. An AI agent that finds a 
 | :--- | :--- | :--- |
 | — | 2026-12-23 | First version, written with the application. Awaiting the maintainer's review. |
 | 1 | 2026-12-23 | Allowed user-written tips (*Dicas*): Article II, Sections 1 and 3; Article III, Section 10. Approved by the maintainer. |
+| 2 | 2026-12-23 | Allowed folders for entries: Article II, Section 3; Article III, Sections 1 and 11. Approved by the maintainer. |

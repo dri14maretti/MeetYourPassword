@@ -11,17 +11,26 @@ public sealed class PasswordEntry
 
     public EncryptedSecret Secret { get; private set; }
 
+    /// <summary>The folder the entry is in, or <c>null</c> when it is in none.</summary>
+    public Guid? FolderId { get; private set; }
+
     public DateTime CreatedAtUtc { get; }
 
     public DateTime UpdatedAtUtc { get; private set; }
 
-    public PasswordEntry(Guid id, string description, EncryptedSecret secret, DateTime createdAtUtc)
-        : this(id, description, secret, createdAtUtc, createdAtUtc)
+    public PasswordEntry(Guid id, string description, EncryptedSecret secret, Guid? folderId, DateTime createdAtUtc)
+        : this(id, description, secret, folderId, createdAtUtc, createdAtUtc)
     {
     }
 
     /// <summary>Rebuilds an entry read from storage.</summary>
-    public PasswordEntry(Guid id, string description, EncryptedSecret secret, DateTime createdAtUtc, DateTime updatedAtUtc)
+    public PasswordEntry(
+        Guid id,
+        string description,
+        EncryptedSecret secret,
+        Guid? folderId,
+        DateTime createdAtUtc,
+        DateTime updatedAtUtc)
     {
         if (id == Guid.Empty)
         {
@@ -35,6 +44,7 @@ public sealed class PasswordEntry
         Id = id;
         Description = NormalizeDescription(description);
         Secret = secret;
+        FolderId = folderId;
         CreatedAtUtc = createdAtUtc;
         UpdatedAtUtc = updatedAtUtc;
     }
@@ -43,6 +53,14 @@ public sealed class PasswordEntry
     {
         EnsureUtc(updatedAtUtc, nameof(updatedAtUtc));
         Description = NormalizeDescription(description);
+        UpdatedAtUtc = updatedAtUtc;
+    }
+
+    /// <param name="folderId">The new folder, or <c>null</c> to take the entry out of its folder.</param>
+    public void MoveTo(Guid? folderId, DateTime updatedAtUtc)
+    {
+        EnsureUtc(updatedAtUtc, nameof(updatedAtUtc));
+        FolderId = folderId;
         UpdatedAtUtc = updatedAtUtc;
     }
 

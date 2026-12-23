@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using MeetYourPassword.Desktop.ViewModels;
@@ -43,6 +44,37 @@ public partial class MainWindow : Window
         var color = ((SolidColorBrush)Background).Color;
         var colorRef = color.R | (color.G << 8) | (color.B << 16);
         _ = DwmSetWindowAttribute(handle, CaptionColorAttribute, in colorRef, sizeof(int));
+    }
+
+    private void OnRowClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement { DataContext: FolderRow row })
+        {
+            _viewModel.ToggleFolderCommand.Execute(row);
+        }
+    }
+
+    /// <summary>On a folder, right opens, left closes, and Enter or space does either.</summary>
+    private void OnRowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: FolderRow row } || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        var toggles = e.Key switch
+        {
+            Key.Enter or Key.Space => true,
+            Key.Right => !row.IsExpanded,
+            Key.Left => row.IsExpanded,
+            _ => false,
+        };
+
+        if (toggles)
+        {
+            _viewModel.ToggleFolderCommand.Execute(row);
+            e.Handled = true;
+        }
     }
 
     protected override void OnStateChanged(EventArgs e)
