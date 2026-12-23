@@ -2,6 +2,4 @@
 
 - [`system_constitution.md`](system_constitution.md) — Supreme Law. Business rules, constraints and what every review enforces.
 - [`AGENTS.md`](AGENTS.md) — Operating protocol, review checklist and commands for AI coding agents.
-- [`implementation/phase-1-first-version.md`](implementation/phase-1-first-version.md) — What the first version does and why it was built this way.
-- [`implementation/phase-2-tips-and-dark-mode.md`](implementation/phase-2-tips-and-dark-mode.md) — Tips and dark mode (1.1.0).
 - [`testing/testing-standards.md`](testing/testing-standards.md) — What each test suite covers and its rules.
