@@ -42,7 +42,30 @@ The code has not had an independent security audit. Known limits are listed in [
 
 ## Install
 
-You need 64-bit Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). It was tested on Windows 11. Administrator rights are not needed to install the application itself.
+You need 64-bit Windows. The application was tested on Windows 11. There are two ways to install it, and both give you the same application:
+
+| | Download the installer | Build it yourself |
+| :--- | :--- | :--- |
+| **Best for** | Anyone who just wants to use it | Developers, or anyone who wants to check the code first |
+| **You need** | Nothing else, .NET is included | Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| **What you trust** | That the published file was built from this code | The code you can read, compiled on your own computer |
+| **Windows warning** | Likely, because the installer is not signed | Normally none |
+| **To update** | Download and run the new version | `git pull` and build again |
+
+The application itself needs no administrator rights to install.
+
+### Download the installer
+
+1. Open the [latest release](https://github.com/dri14maretti/MeetYourPassword/releases/latest) and download the `.msi` file.
+2. Run it. Windows may say that it protected your PC, because the publisher is unknown. To continue, choose **More info**, then **Run anyway**.
+
+To check that the download is intact, run this in the folder where you saved it and compare the result with the SHA-256 on the release page:
+
+```powershell
+Get-FileHash *.msi
+```
+
+### Build it yourself
 
 ```powershell
 git clone https://github.com/dri14maretti/MeetYourPassword.git
@@ -50,9 +73,11 @@ cd MeetYourPassword
 powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Install
 ```
 
-This runs the tests, builds the installer into `artifacts\installer`, and installs the application. Then open the Start menu and type `meet your password` or `password manager`.
+This downloads the libraries, compiles the code, runs the tests, builds the installer into `artifacts\installer`, and installs the application.
 
-To update, close the application, run `git pull`, and run the last command again. To remove it, use Settings > Apps. Both keep your passwords.
+### After installing
+
+Open the Start menu and type `meet your password` or `password manager`. Close the application before updating it. To remove it, use Settings > Apps. Updating and removing both keep your passwords.
 
 ## Your data
 
@@ -82,3 +107,5 @@ Contributions are welcome. Every change must follow the rules in [`ai/system_con
 ## License
 
 This project is open source under the [MIT License](LICENSE). You can freely use, copy, change and share it, including commercially, as long as you keep the copyright and license notice. It comes without any warranty.
+
+The libraries included in the installer have their own licenses, listed in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).

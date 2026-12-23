@@ -11,6 +11,10 @@ $root = Split-Path $PSScriptRoot
 $publishDir = Join-Path $root 'artifacts\publish'
 $installerDir = Join-Path $root 'artifacts\installer'
 
+# The .NET version shipped inside the application. The SDK's own default can be older and miss security
+# fixes, so raise this together with the Microsoft packages.
+$runtimeVersion = '10.0.16'
+
 function Invoke-Step([string] $name, [scriptblock] $step) {
     Write-Host "== $name"
     & $step
@@ -25,7 +29,7 @@ Invoke-Step 'Build' { dotnet build "$root\MeetYourPassword.slnx" -c Release -war
 Invoke-Step 'Test' { dotnet test "$root\MeetYourPassword.slnx" -c Release --no-build --nologo -v quiet }
 Invoke-Step 'Publish' {
     dotnet publish "$root\src\MeetYourPassword.Desktop" -c Release -r win-x64 --self-contained true `
-        -p:PublishReadyToRun=true -p:DebugType=none -o $publishDir --nologo -v quiet
+        -p:RuntimeFrameworkVersion=$runtimeVersion -p:PublishReadyToRun=true -p:DebugType=none -o $publishDir --nologo -v quiet
 }
 Invoke-Step 'Installer' {
     dotnet build "$root\installer" -c Release "-p:AppPublishDir=$publishDir" -o $installerDir --nologo -v quiet
