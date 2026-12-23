@@ -4,7 +4,7 @@ A free, open source password manager for Windows that works only on your compute
 
 No account, no cloud, no telemetry: the application makes no network calls at all. The interface is in Brazilian Portuguese.
 
-![An open password in dark mode](ai/testing/screenshots/1.1.0/open-dark.png)
+![An open password in dark mode](docs/screenshot.png)
 
 > [!WARNING]
 > If you forget the key of a password, that password is lost. There is no reset, no recovery code and no master key.

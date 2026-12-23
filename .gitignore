@@ -17,6 +17,9 @@ artifacts/
 *.db-wal
 *.db-shm
 
+# Test reports stay on this computer
+/testing-reports/
+
 # Local settings and credentials
 theme.txt
 .env*

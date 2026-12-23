@@ -20,4 +20,4 @@ Nothing here blocks daily use.
 
 ## Engineering
 
-- **FU9 — Automate the interface test round.** The round in [`testing/2026-12-23-testing-report.md`](testing/2026-12-23-testing-report.md) used a temporary script that is not in the repository.
+- **FU9 — Automate the interface test round.** The round on the installed first version used a temporary script that is not in the repository.
