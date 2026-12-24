@@ -5,13 +5,24 @@ using MeetYourPassword.Application.Services;
 
 namespace MeetYourPassword.Desktop.ViewModels;
 
+/// <param name="folderId">The folder selected at first.</param>
 public sealed partial class CreateEntryViewModel(
+    IReadOnlyList<FolderChoice> folders,
+    Guid? folderId,
     IPasswordVaultService vault,
     Func<PasswordEntryDto, Task> onSaved,
     Action onCancelled) : PaneViewModel
 {
     [ObservableProperty]
     public partial string Description { get; set; } = string.Empty;
+
+    /// <summary>"No folder" first, then every folder.</summary>
+    public IReadOnlyList<FolderChoice> Folders { get; } = folders;
+
+    public bool HasFolders => Folders.Count > 1;
+
+    [ObservableProperty]
+    public partial FolderChoice SelectedFolder { get; set; } = folders.FirstOrDefault(choice => choice.Id == folderId) ?? folders[0];
 
     [ObservableProperty]
     public partial string Password { get; set; } = string.Empty;
@@ -31,7 +42,7 @@ public sealed partial class CreateEntryViewModel(
             return;
         }
 
-        var entry = await vault.CreateAsync(new CreatePasswordEntryDto(Description, Password, Key));
+        var entry = await vault.CreateAsync(new CreatePasswordEntryDto(Description, Password, Key, SelectedFolder.Id));
         await onSaved(entry);
     });
 

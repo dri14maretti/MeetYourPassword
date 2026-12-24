@@ -69,33 +69,66 @@ public sealed class VaultFileTests : IDisposable
     }
 
     [Fact]
-    public async Task InitializeAsync_VaultFromVersion1_KeepsPasswordsAndAddsTips()
+    public async Task Folders_DeletedAndReopened_KeepPasswordsAndEraseTheName()
     {
-        // The table exactly as version 1.0.0 created it. Never update this copy.
-        const string version1Table = """
+        var service = await OpenAsync();
+        var kept = await service.CreateFolderAsync("Bancos");
+        var deleted = await service.CreateFolderAsync("Pasta-Apagada");
+        var stays = await service.CreateAsync(new CreatePasswordEntryDto("Itaú", Password, Key, kept.Id));
+        var leaves = await service.CreateAsync(new CreatePasswordEntryDto("Gmail", Password, Key, deleted.Id));
+
+        await service.DeleteFolderAsync(deleted.Id);
+
+        var reopened = await OpenAsync();
+        Assert.Equal(kept, Assert.Single(await reopened.ListFoldersAsync()));
+        Assert.Equal([stays, leaves with { FolderId = null }], await reopened.ListAsync());
+        Assert.Equal(Password, await reopened.RevealAsync(leaves.Id, Key));
+        Assert.False(Contains(await File.ReadAllBytesAsync(VaultPath), "Pasta-Apagada", Encoding.UTF8));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task InitializeAsync_VaultFromOlderVersion_KeepsEverythingAndAddsFolders(int version)
+    {
+        // The tables exactly as versions 1.0.0 and 1.1.0 created them. Never update this copy.
+        const string oldEntries = """
             CREATE TABLE password_entries (
                 id TEXT NOT NULL PRIMARY KEY, description TEXT NOT NULL, format_version INTEGER NOT NULL,
                 kdf_memory_kib INTEGER NOT NULL, kdf_iterations INTEGER NOT NULL, kdf_parallelism INTEGER NOT NULL,
                 salt BLOB NOT NULL, nonce BLOB NOT NULL, tag BLOB NOT NULL, cipher_text BLOB NOT NULL,
                 created_at_utc TEXT NOT NULL, updated_at_utc TEXT NOT NULL) STRICT;
             """;
-        var entry = await (await OpenAsync()).CreateAsync(new CreatePasswordEntryDto("Gmail", Password, Key));
+        const string oldTips = "CREATE TABLE tips (id TEXT NOT NULL PRIMARY KEY, description TEXT NOT NULL, text TEXT NOT NULL) STRICT;";
+        var current = await OpenAsync();
+        var entry = await current.CreateAsync(new CreatePasswordEntryDto("Gmail", Password, Key));
         await ExecuteSqlAsync($"""
             ALTER TABLE password_entries RENAME TO current;
-            {version1Table}
-            INSERT INTO password_entries SELECT * FROM current;
+            {oldEntries}
+            INSERT INTO password_entries
+                SELECT id, description, format_version, kdf_memory_kib, kdf_iterations, kdf_parallelism,
+                       salt, nonce, tag, cipher_text, created_at_utc, updated_at_utc FROM current;
             DROP TABLE current;
+            DROP TABLE folders;
             DROP TABLE tips;
-            PRAGMA user_version = 1;
+            {(version == 2 ? oldTips + "INSERT INTO tips VALUES ('6f1c2d9e-0000-4000-8000-000000000001', 'Bancos', 'uma dica');" : "")}
+            PRAGMA user_version = {version};
             """);
 
         var upgraded = await OpenAsync();
 
         Assert.Equal(entry, Assert.Single(await upgraded.ListAsync()));
         Assert.Equal(Password, await upgraded.RevealAsync(entry.Id, Key));
-        Assert.Empty(await upgraded.ListTipsAsync());
-        await upgraded.CreateTipAsync("Bancos", "uma dica");
-        Assert.Single(await (await OpenAsync()).ListTipsAsync());
+        Assert.Equal(version - 1, (await upgraded.ListTipsAsync()).Count);
+        await upgraded.CreateTipAsync("Outra", "outra dica");
+        var folder = await upgraded.CreateFolderAsync("Bancos");
+        await upgraded.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail", folder.Id));
+
+        var reopened = await OpenAsync();
+        Assert.Equal(folder.Id, Assert.Single(await reopened.ListAsync()).FolderId);
+        Assert.Equal(version, (await reopened.ListTipsAsync()).Count);
+        await reopened.DeleteFolderAsync(folder.Id);
+        Assert.Null(Assert.Single(await reopened.ListAsync()).FolderId);
     }
 
     [Fact]
@@ -115,8 +148,8 @@ public sealed class VaultFileTests : IDisposable
 
         Assert.Equal(
             [
-                "cipher_text", "created_at_utc", "description", "format_version", "id", "kdf_iterations",
-                "kdf_memory_kib", "kdf_parallelism", "nonce", "salt", "tag", "updated_at_utc",
+                "cipher_text", "created_at_utc", "description", "folder_id", "format_version", "id",
+                "kdf_iterations", "kdf_memory_kib", "kdf_parallelism", "nonce", "salt", "tag", "updated_at_utc",
             ],
             columns);
     }
@@ -139,7 +172,7 @@ public sealed class VaultFileTests : IDisposable
         var service = await OpenAsync();
         var entry = await service.CreateAsync(new CreatePasswordEntryDto("Gmail", Password, Key));
 
-        await service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail 2", Key, "nova-senha", "nova-chave"));
+        await service.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, "Gmail 2", null, Key, "nova-senha", "nova-chave"));
 
         var reopened = await OpenAsync();
         Assert.Equal("Gmail 2", Assert.Single(await reopened.ListAsync()).Description);

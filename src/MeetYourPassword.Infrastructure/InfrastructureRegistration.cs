@@ -11,6 +11,7 @@ public static class InfrastructureRegistration
     {
         services.AddSingleton(new VaultDatabase(vaultFilePath));
         services.AddSingleton<IPasswordEntryRepository, SqlitePasswordEntryRepository>();
+        services.AddSingleton<IFolderRepository, SqliteFolderRepository>();
         services.AddSingleton<ITipRepository, SqliteTipRepository>();
         services.AddSingleton<ISecretCipher, Argon2AesGcmSecretCipher>();
         return services;

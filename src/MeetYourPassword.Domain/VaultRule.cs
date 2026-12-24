@@ -11,4 +11,7 @@ public enum VaultRule
     KeyTooShort,
     TipTextRequired,
     TipTextTooLong,
+    FolderNameRequired,
+    FolderNameTooLong,
+    FolderNameTaken,
 }

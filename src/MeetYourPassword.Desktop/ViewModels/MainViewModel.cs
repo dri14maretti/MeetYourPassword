@@ -16,10 +16,16 @@ public sealed partial class MainViewModel(
 {
     private static readonly CompareInfo Comparer = CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
 
+    // A search opens every folder it finds, except the ones the user closes during it.
+    private readonly HashSet<Guid> _openFolders = [];
+    private readonly HashSet<Guid> _foldersClosedInSearch = [];
+
     private IReadOnlyList<PasswordEntryDto> _allEntries = [];
+    private IReadOnlyList<FolderDto> _allFolders = [];
     private IReadOnlyList<TipDto> _allTips = [];
 
-    public ObservableCollection<PasswordEntryDto> Entries { get; } = [];
+    /// <summary>Folders, with their passwords below them when open, then the passwords in no folder.</summary>
+    public ObservableCollection<VaultRow> Rows { get; } = [];
 
     public ObservableCollection<TipDto> Tips { get; } = [];
 
@@ -46,7 +52,7 @@ public sealed partial class MainViewModel(
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial PasswordEntryDto? SelectedEntry { get; set; }
+    public partial VaultRow? SelectedRow { get; set; }
 
     [ObservableProperty]
     public partial TipDto? SelectedTip { get; set; }
@@ -57,6 +63,21 @@ public sealed partial class MainViewModel(
     /// <summary>Text shown in place of an empty list.</summary>
     [ObservableProperty]
     public partial string? ListMessage { get; private set; }
+
+    /// <summary>Why the last dragged password did not move.</summary>
+    [ObservableProperty]
+    public partial string? MoveError { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLeaveFolder))]
+    public partial EntryRow? DraggedRow { get; private set; }
+
+    /// <summary>Whether to show the place that takes a password out of its folder.</summary>
+    public bool CanLeaveFolder => DraggedRow is { IsInFolder: true };
+
+    /// <summary>Whether dropping the dragged password now would take it out of its folder.</summary>
+    [ObservableProperty]
+    public partial bool IsLeavingFolder { get; private set; }
 
     public async Task LoadAsync()
     {
@@ -70,11 +91,113 @@ public sealed partial class MainViewModel(
     [RelayCommand]
     private void NewItem()
     {
-        SelectedEntry = null;
+        // With a folder open on the right, the new password starts in it.
+        var folderId = (CurrentPane as FolderDetailViewModel)?.Folder.Id;
+        SelectedRow = null;
         SelectedTip = null;
         CurrentPane = IsShowingTips
             ? new TipFormViewModel(tip: null, vault, OnTipSavedAsync, ShowWelcome)
-            : new CreateEntryViewModel(vault, OnSavedAsync, ShowWelcome);
+            : new CreateEntryViewModel(FolderChoice.ListFor(_allFolders), folderId, vault, OnSavedAsync, ShowWelcome);
+    }
+
+    [RelayCommand]
+    private void NewFolder()
+    {
+        IsShowingPasswords = true;
+        SelectedRow = null;
+        CurrentPane = new FolderFormViewModel(folder: null, vault, OnFolderSavedAsync, ShowWelcome);
+    }
+
+    /// <summary>Opens or closes a folder in the list. The right side of the window does not change.</summary>
+    [RelayCommand]
+    private void ToggleFolder(FolderRow row)
+    {
+        var index = Rows.IndexOf(row);
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        // Only the rows of this folder change, so the keyboard focus stays on it.
+        row.IsExpanded = !row.IsExpanded;
+        Remember(row);
+
+        if (row.IsExpanded)
+        {
+            foreach (var entry in row.Entries)
+            {
+                Rows.Insert(++index, new EntryRow(entry));
+            }
+
+            SelectedRow ??= Rows.FirstOrDefault(candidate => candidate.Id == OpenItemId);
+            return;
+        }
+
+        if (SelectedRow is EntryRow selected && selected.Entry.FolderId == row.Id)
+        {
+            SelectedRow = null;
+        }
+
+        for (var remaining = row.Entries.Count; remaining > 0; remaining--)
+        {
+            Rows.RemoveAt(index + 1);
+        }
+    }
+
+    public void StartDrag(EntryRow row)
+    {
+        row.IsDragged = true;
+        DraggedRow = row;
+    }
+
+    /// <summary>Marks where the dragged password would go.</summary>
+    /// <param name="over">The row under the pointer, or null outside every folder.</param>
+    /// <returns>Whether dropping it there changes anything.</returns>
+    public bool DragOver(VaultRow? over)
+    {
+        var target = FolderIdOf(over);
+        var moves = DraggedRow is { } dragged && dragged.Entry.FolderId != target;
+        MarkDropTarget(moves ? target : null);
+        IsLeavingFolder = moves && target is null;
+        return moves;
+    }
+
+    public void LeaveDropTarget()
+    {
+        MarkDropTarget(folderId: null);
+        IsLeavingFolder = false;
+    }
+
+    public void EndDrag()
+    {
+        LeaveDropTarget();
+        DraggedRow?.IsDragged = false;
+        DraggedRow = null;
+    }
+
+    /// <summary>Moves the dragged password. What is open on the right stays open.</summary>
+    public async Task DropAsync(VaultRow? over)
+    {
+        var entryId = DraggedRow?.Id;
+        var moves = DragOver(over);
+        EndDrag();
+        MoveError = null;
+
+        // Read again by id, because the row may be older than the last change to the password.
+        if (!moves || _allEntries.FirstOrDefault(entry => entry.Id == entryId) is not { } current)
+        {
+            return;
+        }
+
+        try
+        {
+            await MoveAsync(current, FolderIdOf(over));
+        }
+        catch (Exception exception) when (ErrorMessages.For(exception) is not null)
+        {
+            MoveError = ErrorMessages.For(exception);
+        }
     }
 
     [RelayCommand]
@@ -93,19 +216,31 @@ public sealed partial class MainViewModel(
         ApplyFilter(selectedId: null);
     }
 
-    partial void OnSearchTextChanged(string value) => ApplyFilter(CurrentPane switch
+    private Guid? OpenItemId => CurrentPane switch
     {
         EntryDetailViewModel detail => detail.Entry.Id,
+        FolderDetailViewModel detail => detail.Folder.Id,
         TipDetailViewModel detail => detail.Tip.Id,
         _ => null,
-    });
+    };
 
-    partial void OnSelectedEntryChanged(PasswordEntryDto? value)
+    partial void OnSearchTextChanged(string value)
     {
-        // Filtering re-selects the entry that is already open; reopening would lock it again.
-        if (value is not null && (CurrentPane as EntryDetailViewModel)?.Entry != value)
+        _foldersClosedInSearch.Clear();
+        ApplyFilter(OpenItemId);
+    }
+
+    partial void OnSelectedRowChanged(VaultRow? value)
+    {
+        // Filtering re-selects the item that is already open; reopening a password would lock it again.
+        switch (value)
         {
-            ShowDetail(value);
+            case EntryRow row when (CurrentPane as EntryDetailViewModel)?.Entry != row.Entry:
+                ShowDetail(row.Entry);
+                break;
+            case FolderRow row when (CurrentPane as FolderDetailViewModel)?.Folder != row.Folder:
+                ShowFolder(row.Folder);
+                break;
         }
     }
 
@@ -121,7 +256,7 @@ public sealed partial class MainViewModel(
 
     private void ShowWelcome()
     {
-        SelectedEntry = null;
+        SelectedRow = null;
         SelectedTip = null;
         CurrentPane = IsShowingTips
             ? WelcomeViewModel.ForTips(_allTips.Count == 0)
@@ -131,8 +266,21 @@ public sealed partial class MainViewModel(
     private void ShowDetail(PasswordEntryDto entry) =>
         CurrentPane = new EntryDetailViewModel(entry, vault, clipboard, timeProvider, ShowEdit, OnDeletedAsync);
 
+    // The password can change folder while the form is open, so cancelling looks for its current state.
     private void ShowEdit(PasswordEntryDto entry) =>
-        CurrentPane = new EditEntryViewModel(entry, vault, OnSavedAsync, () => ShowDetail(entry));
+        CurrentPane = new EditEntryViewModel(
+            entry,
+            FolderChoice.ListFor(_allFolders),
+            vault,
+            OnSavedAsync,
+            () => ShowDetail(_allEntries.FirstOrDefault(current => current.Id == entry.Id) ?? entry));
+
+    private void ShowFolder(FolderDto folder) =>
+        CurrentPane = new FolderDetailViewModel(
+            folder, _allEntries.Count(entry => entry.FolderId == folder.Id), vault, ShowFolderForm, OnDeletedAsync);
+
+    private void ShowFolderForm(FolderDto folder) =>
+        CurrentPane = new FolderFormViewModel(folder, vault, OnFolderSavedAsync, () => ShowFolder(folder));
 
     private void ShowTip(TipDto tip) => CurrentPane = new TipDetailViewModel(tip, vault, ShowTipForm, OnDeletedAsync);
 
@@ -147,13 +295,50 @@ public sealed partial class MainViewModel(
         await RefreshAsync(tip.Id);
     }
 
+    private async Task OnFolderSavedAsync(FolderDto folder)
+    {
+        IsShowingTips = false;
+        SearchText = string.Empty;
+        ShowFolder(folder);
+        await RefreshAsync(folder.Id);
+    }
+
     private async Task OnSavedAsync(PasswordEntryDto entry)
     {
         // Encrypting takes a moment, and the user may have opened the tips meanwhile.
         IsShowingTips = false;
         SearchText = string.Empty;
+
+        if (entry.FolderId is { } folderId)
+        {
+            _openFolders.Add(folderId);
+        }
+
         ShowDetail(entry);
         await RefreshAsync(entry.Id);
+    }
+
+    private async Task MoveAsync(PasswordEntryDto entry, Guid? folderId)
+    {
+        var moved = await vault.UpdateAsync(new UpdatePasswordEntryDto(entry.Id, entry.Description, folderId));
+
+        switch (CurrentPane)
+        {
+            case EntryDetailViewModel detail when detail.Entry.Id == moved.Id:
+                detail.Entry = moved;
+                break;
+            case EditEntryViewModel form when form.EntryId == moved.Id:
+                form.SelectFolder(moved.FolderId);
+                break;
+        }
+
+        await RefreshAsync(OpenItemId);
+
+        // Counts its passwords again.
+        if (CurrentPane is FolderDetailViewModel folder)
+        {
+            ShowFolder(folder.Folder);
+        }
     }
 
     private async Task OnDeletedAsync()
@@ -165,19 +350,77 @@ public sealed partial class MainViewModel(
     private async Task RefreshAsync(Guid? selectedId)
     {
         _allEntries = Sort(await vault.ListAsync(), entry => entry.Description);
+        _allFolders = Sort(await vault.ListFoldersAsync(), folder => folder.Name);
         _allTips = Sort(await vault.ListTipsAsync(), tip => tip.Description);
         ApplyFilter(selectedId);
     }
 
     private void ApplyFilter(Guid? selectedId)
     {
-        Fill(Entries, _allEntries.Where(entry => MatchesSearch(entry.Description)));
+        MoveError = null;
+        Fill(Rows, BuildRows());
         Fill(Tips, _allTips.Where(tip => MatchesSearch(tip.Description) || MatchesSearch(tip.Text)));
-        SelectedEntry = Entries.FirstOrDefault(entry => entry.Id == selectedId);
+        SelectedRow = Rows.FirstOrDefault(row => row.Id == selectedId);
         SelectedTip = Tips.FirstOrDefault(tip => tip.Id == selectedId);
         ListMessage = IsShowingTips
             ? GetListMessage(Tips.Count, _allTips.Count, "Nenhuma dica guardada ainda.", "Nenhuma dica com esse texto.")
-            : GetListMessage(Entries.Count, _allEntries.Count, "Nenhuma senha guardada ainda.", "Nenhuma senha com essa descrição.");
+            : GetListMessage(Rows.Count, _allEntries.Count, "Nenhuma senha guardada ainda.", "Nenhuma senha ou pasta com esse texto.");
+    }
+
+    private IEnumerable<VaultRow> BuildRows()
+    {
+        foreach (var folder in _allFolders)
+        {
+            // Finding a folder by its name shows everything in it.
+            var isFound = MatchesSearch(folder.Name);
+            var row = new FolderRow(
+                folder,
+                [.. _allEntries.Where(entry => entry.FolderId == folder.Id && (isFound || MatchesSearch(entry.Description)))],
+                IsSearching ? !_foldersClosedInSearch.Contains(folder.Id) : _openFolders.Contains(folder.Id));
+
+            if (!isFound && row.Entries.Count == 0)
+            {
+                continue;
+            }
+
+            yield return row;
+
+            if (row.IsExpanded)
+            {
+                foreach (var entry in row.Entries)
+                {
+                    yield return new EntryRow(entry);
+                }
+            }
+        }
+
+        foreach (var entry in _allEntries.Where(entry => entry.FolderId is null && MatchesSearch(entry.Description)))
+        {
+            yield return new EntryRow(entry);
+        }
+    }
+
+    private static Guid? FolderIdOf(VaultRow? row) => row switch
+    {
+        FolderRow folder => folder.Id,
+        EntryRow entry => entry.Entry.FolderId,
+        _ => null,
+    };
+
+    private void MarkDropTarget(Guid? folderId)
+    {
+        foreach (var row in Rows)
+        {
+            row.IsDropTarget = row.Id == folderId;
+        }
+    }
+
+    private bool IsSearching => !string.IsNullOrWhiteSpace(SearchText);
+
+    private void Remember(FolderRow row)
+    {
+        var folders = IsSearching ? _foldersClosedInSearch : _openFolders;
+        _ = row.IsExpanded != IsSearching ? folders.Add(row.Id) : folders.Remove(row.Id);
     }
 
     private bool MatchesSearch(string text) =>

@@ -132,6 +132,23 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Small icon inside a list row. It takes the color of the row. -->
+    <Style x:Key="RowIcon" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Switch between the sections of the vault -->
     <Style x:Key="SectionButton" TargetType="RadioButton" BasedOn="{StaticResource ButtonBase}">
         <Setter Property="Background" Value="Transparent" />
@@ -218,6 +235,79 @@
         </Setter>
     </Style>
 
+    <!-- Choice from a list -->
+    <Style x:Key="ChoiceItem" TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="8">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Selection}" />
+                            <Setter Property="Foreground" Value="{DynamicResource OnColor}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ChoiceField" TargetType="ComboBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItem}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="MaxDropDownHeight" Value="260" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Border Style="{StaticResource FieldFrame}" />
+                        <!-- Covers the whole field, so a click anywhere opens the list. -->
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent" />
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Border x:Name="FocusRing" BorderBrush="{DynamicResource Cobalt}" BorderThickness="2" CornerRadius="8"
+                                Visibility="Collapsed" IsHitTestVisible="False" />
+                        <DockPanel IsHitTestVisible="False" Margin="12,0">
+                            <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                       Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" />
+                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
+                               IsOpen="{TemplateBinding IsDropDownOpen}">
+                            <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource FieldBorder}" BorderThickness="1"
+                                    CornerRadius="8" Padding="4" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                    Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Slim scroll bar -->
     <Style TargetType="ScrollBar">
         <Setter Property="MinWidth" Value="0" />
@@ -252,6 +342,8 @@
     <!-- Lists of passwords and tips -->
     <Style x:Key="EntryItem" TargetType="ListBoxItem">
         <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Margin" Value="0,0,0,2" />
@@ -260,8 +352,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
-                            CornerRadius="8" Padding="10,9">
+                    <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="2" CornerRadius="8" Padding="10,9">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>

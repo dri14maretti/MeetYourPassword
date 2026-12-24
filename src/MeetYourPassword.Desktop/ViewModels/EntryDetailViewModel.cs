@@ -18,9 +18,12 @@ public sealed partial class EntryDetailViewModel(
 
     private CancellationTokenSource? _countdown;
 
-    public PasswordEntryDto Entry { get; } = entry;
+    /// <summary>Set again when the entry changes folder, which keeps an open password open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdatedText))]
+    public partial PasswordEntryDto Entry { get; set; } = entry;
 
-    public string UpdatedText { get; } = $"Atualizada em {entry.UpdatedAtUtc.ToLocalTime():dd/MM/yyyy 'às' HH:mm}";
+    public string UpdatedText => $"Atualizada em {Entry.UpdatedAtUtc.ToLocalTime():dd/MM/yyyy 'às' HH:mm}";
 
     [ObservableProperty]
     public partial string Key { get; set; } = string.Empty;

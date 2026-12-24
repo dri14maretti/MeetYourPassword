@@ -9,6 +9,7 @@ namespace MeetYourPassword.DesktopTests;
 internal sealed class FakeVault : IPasswordVaultService
 {
     private readonly Dictionary<Guid, (PasswordEntryDto Entry, string Password, string Key)> _items = [];
+    private readonly Dictionary<Guid, FolderDto> _folders = [];
     private readonly Dictionary<Guid, TipDto> _tips = [];
 
     /// <summary>When set, RevealAsync waits for it, like a slow key derivation.</summary>
@@ -17,9 +18,14 @@ internal sealed class FakeVault : IPasswordVaultService
     /// <summary>The same for CreateAsync.</summary>
     public TaskCompletionSource? CreateGate { get; set; }
 
-    public PasswordEntryDto Add(string description, string password, string key)
+    /// <summary>When set, UpdateAsync fails with it.</summary>
+    public Exception? UpdateError { get; set; }
+
+    public int UpdateCount { get; private set; }
+
+    public PasswordEntryDto Add(string description, string password, string key, Guid? folderId = null)
     {
-        var entry = new PasswordEntryDto(Guid.NewGuid(), description, "AAAA", DateTime.UtcNow, DateTime.UtcNow);
+        var entry = new PasswordEntryDto(Guid.NewGuid(), description, folderId, "AAAA", DateTime.UtcNow, DateTime.UtcNow);
         _items[entry.Id] = (entry, password, key);
         return entry;
     }
@@ -34,7 +40,7 @@ internal sealed class FakeVault : IPasswordVaultService
             await CreateGate.Task;
         }
 
-        return Add(request.Description, request.Password, request.Key);
+        return Add(request.Description, request.Password, request.Key, request.FolderId);
     }
 
     public async Task<string> RevealAsync(Guid id, string key, CancellationToken cancellationToken = default)
@@ -49,8 +55,14 @@ internal sealed class FakeVault : IPasswordVaultService
 
     public Task<PasswordEntryDto> UpdateAsync(UpdatePasswordEntryDto request, CancellationToken cancellationToken = default)
     {
+        if (UpdateError is not null)
+        {
+            throw UpdateError;
+        }
+
+        UpdateCount++;
         var item = _items[request.Id];
-        var entry = item.Entry with { Description = request.Description };
+        var entry = item.Entry with { Description = request.Description, FolderId = request.FolderId };
         _items[request.Id] = item with { Entry = entry };
         return Task.FromResult(entry);
     }
@@ -58,6 +70,30 @@ internal sealed class FakeVault : IPasswordVaultService
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         _items.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<FolderDto>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FolderDto>>([.. _folders.Values]);
+
+    public Task<FolderDto> CreateFolderAsync(string name, CancellationToken cancellationToken = default) =>
+        RenameFolderAsync(new FolderDto(Guid.NewGuid(), name), cancellationToken);
+
+    public Task<FolderDto> RenameFolderAsync(FolderDto folder, CancellationToken cancellationToken = default)
+    {
+        _folders[folder.Id] = folder;
+        return Task.FromResult(folder);
+    }
+
+    public Task DeleteFolderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        _folders.Remove(id);
+
+        foreach (var (entryId, item) in _items.Where(pair => pair.Value.Entry.FolderId == id).ToList())
+        {
+            _items[entryId] = item with { Entry = item.Entry with { FolderId = null } };
+        }
+
         return Task.CompletedTask;
     }
 
